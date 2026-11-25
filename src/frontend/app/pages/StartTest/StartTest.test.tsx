@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen } from "../../utils/test-utils";
+import { fireEvent, render, screen, waitFor } from "../../utils/test-utils";
 
 import StartTest from "./StartTest";
 
@@ -7,6 +7,11 @@ import StartTest from "./StartTest";
 const mockUseGetTestDetailsQuery = jest.fn();
 const mockUseStartTestMutation = jest.fn();
 const mockUseSubmitTestMutation = jest.fn();
+const mockUseReportTestQuestionMutation = jest.fn();
+
+jest.mock("../../store/questionReportsApi", () => ({
+  useReportTestQuestionMutation: () => mockUseReportTestQuestionMutation(),
+}));
 
 jest.mock("../../store/serviceApi", () => ({
   ...jest.requireActual("../../store/serviceApi"),
@@ -60,6 +65,7 @@ describe("StartTest - Finish Page Rendering Logic", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockUseReportTestQuestionMutation.mockReturnValue([jest.fn(), { isLoading: false }]);
 
     mockUseGetTestDetailsQuery.mockReturnValue({
       currentData: mockTest,
@@ -72,10 +78,76 @@ describe("StartTest - Finish Page Rendering Logic", () => {
       { data: null, error: null },
     ]);
 
-    // Enable feature gate by default
     mockUseFeatureGates.mockReturnValue({
       showTestResultsOnFinish: true,
     });
+  });
+
+    it("keeps a flag through navigation and submits its description after the test", async () => {
+      const report = jest.fn().mockReturnValue({ unwrap: () => Promise.resolve() });
+      mockUseReportTestQuestionMutation.mockReturnValue([report, { isLoading: false }]);
+      mockUseFeatureGates.mockReturnValue({ showTestResultsOnFinish: true, isQuestionReportingEnabled: true });
+      mockUseStartTestMutation.mockReturnValue([mockStartTest, { data: { questions: [
+        { questionId: 42, htmlText: "First question", answers: [{ answerId: 1, htmlText: "First answer" }] },
+        { questionId: 43, htmlText: "Second question", answers: [{ answerId: 2, htmlText: "Second answer" }] },
+      ] }, error: null }]);
+      mockUseSubmitTestMutation.mockReturnValue([mockSubmitTest, { data: mockSubmittedTestPassed, error: null }]);
+
+      render(<StartTest />);
+      fireEvent.click(await screen.findByText("🚩 Flag Bad Question"));
+      fireEvent.click(screen.getByLabelText("First answer"));
+      fireEvent.click(screen.getByText("Next"));
+      fireEvent.click(screen.getByText("Previous"));
+      expect(screen.getByText("Remove question flag")).toHaveAttribute("aria-pressed", "true");
+      fireEvent.click(screen.getByText("Next"));
+      fireEvent.click(screen.getByLabelText("Second answer"));
+      fireEvent.click(screen.getByText("Finish"));
+
+      expect(screen.getByText("First question")).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText("Description of the issue"), { target: { value: "Ambiguous wording" } });
+      fireEvent.click(screen.getByText("Submit report"));
+      await waitFor(() => expect(report).toHaveBeenCalledWith({
+        testId: "test-123",
+        reportTestQuestionRequest: { questionId: 42, description: "Ambiguous wording" },
+      }));
+      await waitFor(() => expect(screen.queryByText("First question")).not.toBeInTheDocument());
+    });
+
+    it("keeps a report available for retry when submission fails", async () => {
+      const report = jest.fn().mockReturnValue({ unwrap: () => Promise.reject({ status: 503, data: "unavailable" }) });
+      mockUseReportTestQuestionMutation.mockReturnValue([report, { isLoading: false }]);
+      mockUseFeatureGates.mockReturnValue({ isQuestionReportingEnabled: true });
+      mockUseStartTestMutation.mockReturnValue([mockStartTest, { data: { questions: [
+        { questionId: 42, htmlText: "First question", answers: [{ answerId: 1, htmlText: "First answer" }] },
+      ] }, error: null }]);
+      mockUseSubmitTestMutation.mockReturnValue([mockSubmitTest, { data: mockSubmittedTestPassed, error: null }]);
+
+      render(<StartTest />);
+      fireEvent.click(await screen.findByText("🚩 Flag Bad Question"));
+      fireEvent.click(screen.getByLabelText("First answer"));
+      fireEvent.click(screen.getByText("Finish"));
+      fireEvent.change(screen.getByLabelText("Description of the issue"), { target: { value: "Typo" } });
+      fireEvent.click(screen.getByText("Submit report"));
+      expect(await screen.findByRole("alert")).toHaveTextContent("503");
+      expect(screen.getByLabelText("Description of the issue")).toHaveValue("Typo");
+    });
+
+  it("allows removing a flag and skipping a flagged question", async () => {
+    mockUseFeatureGates.mockReturnValue({ isQuestionReportingEnabled: true });
+    mockUseStartTestMutation.mockReturnValue([mockStartTest, { data: { questions: [
+      { questionId: 42, htmlText: "First question", answers: [{ answerId: 1, htmlText: "First answer" }] },
+    ] }, error: null }]);
+    mockUseSubmitTestMutation.mockReturnValue([mockSubmitTest, { data: mockSubmittedTestPassed, error: null }]);
+
+    render(<StartTest />);
+    fireEvent.click(await screen.findByText("🚩 Flag Bad Question"));
+    fireEvent.click(screen.getByText("Remove question flag"));
+    expect(screen.getByText("🚩 Flag Bad Question")).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(screen.getByText("🚩 Flag Bad Question"));
+    fireEvent.click(screen.getByLabelText("First answer"));
+    fireEvent.click(screen.getByText("Finish"));
+    fireEvent.click(screen.getByText("Skip"));
+    expect(screen.queryByText("First question")).not.toBeInTheDocument();
   });
 
   it("shows generic message when feature gate is off", () => {
