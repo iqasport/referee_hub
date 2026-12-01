@@ -18,6 +18,7 @@ export interface PracticeCalendarEvent {
   startAt: string;
   timeZone: string;
   location?: string;
+  isGuest?: boolean;
 }
 
 type CalendarEvent = {
@@ -174,7 +175,7 @@ const TournamentCalendar: React.FC<TournamentCalendarProps> = ({ tournaments, pr
         endDate: start.toISODate(),
         location: practice.location,
         kind: "practice" as const,
-        practiceTime: `${start.toFormat("HH:mm")} (${practice.timeZone}) · ${practice.teamName}`,
+        practiceTime: `${start.toFormat("HH:mm")} (${practice.timeZone}) · ${practice.teamName}${practice.isGuest ? " · Guest" : ""}`,
       };
     }),
   ], [tournaments, practices]);

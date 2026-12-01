@@ -80,6 +80,7 @@ public static class DefaultJsonSerialization
 		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(Percentage), () => new OpenApiSchema { Type = "number" });
 		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(TimeSpan), () => new OpenApiSchema { Type = "string" });
 		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(DateOnly), () => new OpenApiSchema { Type = "string" });
+		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(TimeOnly), () => new OpenApiSchema { Type = "string", Format = "time" });
 
 		return options;
 	}

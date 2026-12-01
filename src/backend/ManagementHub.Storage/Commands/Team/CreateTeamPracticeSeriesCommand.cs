@@ -1,4 +1,5 @@
 using System;
+using System.Data;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -50,7 +51,7 @@ public sealed class CreateTeamPracticeSeriesCommand : ICreateTeamPracticeSeriesC
 
 		return await this.dbContext.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
 		{
-			using var transaction = await this.transactionProvider.BeginAsync();
+			using var transaction = await this.transactionProvider.BeginAsync(IsolationLevel.Serializable);
 			var userIds = this.dbContext.Users.AsNoTracking().WithIdentifier(request.ManagerId).Select(user => user.Id);
 			var isManager = await this.dbContext.TeamManagers.AsNoTracking().AnyAsync(
 				manager => manager.TeamId == request.TeamId.Id && userIds.Contains(manager.UserId),

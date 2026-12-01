@@ -205,7 +205,7 @@ public class PracticeStorageTests
 	{
 		var transactions = new Mock<IDatabaseTransactionProvider>();
 		transactions.Setup(provider => provider.BeginAsync(It.IsAny<IsolationLevel>()))
-			.Returns(() => db.Database.BeginTransactionAsync());
+			.Returns((IsolationLevel level) => db.Database.BeginTransactionAsync(level));
 		return new CreateTeamPracticeSeriesCommand(db, transactions.Object, NullLogger<CreateTeamPracticeSeriesCommand>.Instance);
 	}
 

@@ -1,0 +1,195 @@
+using System.ComponentModel.DataAnnotations;
+using ManagementHub.Models.Abstraction.Commands;
+using ManagementHub.Models.Abstraction.Contexts.Providers;
+using ManagementHub.Models.Domain.General;
+using ManagementHub.Models.Domain.Practices;
+using ManagementHub.Models.Domain.Team;
+using ManagementHub.Models.Enums;
+using ManagementHub.Service.Authorization;
+using ManagementHub.Service.Contexts;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace ManagementHub.Service.Areas.Teams;
+
+/// <summary>Private team practices visible to team members, managers and invited guests.</summary>
+[ApiController]
+[Authorize]
+[Route("api/v2")]
+[Produces("application/json")]
+public sealed class TeamPracticesController : ControllerBase
+{
+	private readonly ITeamPracticeContextProvider practices;
+	private readonly ICreateTeamPracticeSeriesCommand createPractice;
+	private readonly IUpdatePracticeResponseCommand updateResponse;
+	private readonly IInvitePracticeGuestCommand inviteGuest;
+	private readonly IUserContextAccessor currentUser;
+
+	public TeamPracticesController(
+		ITeamPracticeContextProvider practices,
+		ICreateTeamPracticeSeriesCommand createPractice,
+		IUpdatePracticeResponseCommand updateResponse,
+		IInvitePracticeGuestCommand inviteGuest,
+		IUserContextAccessor currentUser)
+	{
+		this.practices = practices;
+		this.createPractice = createPractice;
+		this.updateResponse = updateResponse;
+		this.inviteGuest = inviteGuest;
+		this.currentUser = currentUser;
+	}
+
+	/// <summary>List the practices visible to the current user.</summary>
+	[HttpGet("practices")]
+	[Tags("Practice")]
+	public async Task<ActionResult<IReadOnlyList<PracticeViewModel>>> GetPractices(CancellationToken cancellationToken)
+	{
+		var user = await this.currentUser.GetCurrentUserContextAsync();
+		var result = await this.practices.GetVisibleAsync(user.UserId, null, cancellationToken);
+		return this.Ok(result.Select(PracticeViewModel.FromPractice).ToArray());
+	}
+
+	/// <summary>Get one visible practice.</summary>
+	[HttpGet("practices/{practiceId}")]
+	[Tags("Practice")]
+	public async Task<ActionResult<PracticeViewModel>> GetPractice([FromRoute] PracticeIdentifier practiceId, CancellationToken cancellationToken)
+	{
+		var user = await this.currentUser.GetCurrentUserContextAsync();
+		var result = await this.practices.GetVisibleAsync(user.UserId, practiceId, cancellationToken);
+		return result.Count == 0 ? this.NotFound() : this.Ok(PracticeViewModel.FromPractice(result[0]));
+	}
+
+	/// <summary>Set the current user's response to a visible practice.</summary>
+	[HttpPut("practices/{practiceId}/response")]
+	[Tags("Practice")]
+	[ProducesResponseType(StatusCodes.Status204NoContent)]
+	[ProducesResponseType(StatusCodes.Status400BadRequest)]
+	[ProducesResponseType(StatusCodes.Status404NotFound)]
+	public async Task<IActionResult> UpdatePracticeResponse(
+		[FromRoute] PracticeIdentifier practiceId, [FromBody] UpdatePracticeResponseRequest request, CancellationToken cancellationToken)
+	{
+		var user = await this.currentUser.GetCurrentUserContextAsync();
+		var result = await this.updateResponse.ExecuteAsync(practiceId, user.UserId, request.Response!.Value, cancellationToken);
+		return result switch
+		{
+			IUpdatePracticeResponseCommand.Outcome.Success => this.NoContent(),
+			IUpdatePracticeResponseCommand.Outcome.NotFound => this.NotFound(),
+			IUpdatePracticeResponseCommand.Outcome.InvalidResponse => this.BadRequest("Invalid practice response."),
+			_ => throw new InvalidOperationException("Unknown practice response outcome."),
+		};
+	}
+
+	/// <summary>Invite an existing Hub user to one practice.</summary>
+	[HttpPost("teams/{teamId}/practices/{practiceId}/guests")]
+	[Authorize(AuthorizationPolicies.TeamManagerPolicy)]
+	[Tags("Practice")]
+	[ProducesResponseType(StatusCodes.Status204NoContent)]
+	[ProducesResponseType(StatusCodes.Status400BadRequest)]
+	[ProducesResponseType(StatusCodes.Status403Forbidden)]
+	[ProducesResponseType(StatusCodes.Status404NotFound)]
+	[ProducesResponseType(StatusCodes.Status409Conflict)]
+	public async Task<IActionResult> InvitePracticeGuest(
+		[FromRoute] TeamIdentifier teamId, [FromRoute] PracticeIdentifier practiceId,
+		[FromBody] InvitePracticeGuestRequest request, CancellationToken cancellationToken)
+	{
+		if (!Email.TryParse(request.Email, out var email)) return this.BadRequest("Invalid email address.");
+		var user = await this.currentUser.GetCurrentUserContextAsync();
+		var result = await this.inviteGuest.ExecuteAsync(teamId, practiceId, user.UserId, email, cancellationToken);
+		return result switch
+		{
+			IInvitePracticeGuestCommand.Outcome.Success => this.NoContent(),
+			IInvitePracticeGuestCommand.Outcome.Forbidden => this.Forbid(),
+			IInvitePracticeGuestCommand.Outcome.NotFound => this.NotFound(),
+			IInvitePracticeGuestCommand.Outcome.AlreadyMember => this.Conflict("This user is already a team member or manager."),
+			IInvitePracticeGuestCommand.Outcome.AlreadyInvited => this.Conflict("This user is already invited to this practice."),
+			_ => throw new InvalidOperationException("Unknown practice invitation outcome."),
+		};
+	}
+
+	/// <summary>Schedule a single practice or weekly series for a managed team.</summary>
+	[HttpPost("teams/{teamId}/practices")]
+	[Authorize(AuthorizationPolicies.TeamManagerPolicy)]
+	[Tags("Practice")]
+	[ProducesResponseType(typeof(IReadOnlyList<PracticeIdentifier>), StatusCodes.Status201Created)]
+	[ProducesResponseType(StatusCodes.Status400BadRequest)]
+	[ProducesResponseType(StatusCodes.Status403Forbidden)]
+	public async Task<ActionResult<IReadOnlyList<PracticeIdentifier>>> CreatePractices(
+		[FromRoute] TeamIdentifier teamId, [FromBody] CreateTeamPracticeRequest request, CancellationToken cancellationToken)
+	{
+		if (!TimeZoneInfo.TryFindSystemTimeZoneById(request.TimeZone, out var zone))
+			return this.BadRequest("Unknown time zone.");
+		if (TimeZoneInfo.TryConvertWindowsIdToIanaId(zone.Id, out var ianaId) &&
+			!TimeZoneInfo.TryFindSystemTimeZoneById(ianaId, out zone))
+			return this.BadRequest("The time zone is unavailable.");
+
+		var user = await this.currentUser.GetCurrentUserContextAsync();
+		var result = await this.createPractice.ExecuteAsync(new ICreateTeamPracticeSeriesCommand.Request(
+			teamId, user.UserId, request.Name, request.Description, request.Location,
+			request.Date!.Value.ToDateTime(request.Time!.Value),
+			request.RepeatUntil ?? request.Date.Value,
+			zone,
+			TimeSpan.FromMinutes(request.DurationMinutes!.Value)), cancellationToken);
+
+		return result.Status switch
+		{
+			ICreateTeamPracticeSeriesCommand.Outcome.Success => this.CreatedAtAction(
+				nameof(this.GetPractice), new { practiceId = result.PracticeIds[0].ToString() }, result.PracticeIds),
+			ICreateTeamPracticeSeriesCommand.Outcome.Forbidden => this.Forbid(),
+			ICreateTeamPracticeSeriesCommand.Outcome.InvalidSchedule => this.BadRequest("Invalid practice schedule."),
+			_ => throw new InvalidOperationException("Unknown practice scheduling outcome."),
+		};
+	}
+}
+
+/// <summary>Details used to schedule one practice or a weekly series.</summary>
+public sealed record CreateTeamPracticeRequest
+{
+	[Required, MaxLength(200)]
+	public required string Name { get; init; }
+	public string? Description { get; init; }
+	[MaxLength(500)]
+	public string? Location { get; init; }
+	[Required]
+	public DateOnly? Date { get; init; }
+	[Required]
+	public TimeOnly? Time { get; init; }
+	[Required, Range(1, int.MaxValue)]
+	public int? DurationMinutes { get; init; }
+	[Required, MaxLength(100)]
+	public required string TimeZone { get; init; }
+	public DateOnly? RepeatUntil { get; init; }
+}
+
+/// <summary>The current user's response to a practice.</summary>
+public sealed record UpdatePracticeResponseRequest
+{
+	[Required]
+	public PracticeResponse? Response { get; init; }
+}
+
+/// <summary>An existing Hub user's email address.</summary>
+public sealed record InvitePracticeGuestRequest
+{
+	[Required, EmailAddress]
+	public required string Email { get; init; }
+}
+
+/// <summary>A practice visible to the current user.</summary>
+public sealed record PracticeViewModel(
+	[property: Required] PracticeIdentifier Id,
+	[property: Required] TeamIdentifier TeamId,
+	[property: Required] string TeamName,
+	[property: Required] string Name,
+	string? Description,
+	string? Location,
+	[property: Required] DateTimeOffset StartsAt,
+	[property: Required] DateTimeOffset EndsAt,
+	[property: Required] string TimeZone,
+	[property: Required] bool IsGuest,
+	[property: Required] bool IsManager,
+	PracticeResponse? Response)
+{
+	public static PracticeViewModel FromPractice(ITeamPracticeContextProvider.Practice practice) =>
+		new(practice.Id, practice.TeamId, practice.TeamName, practice.Name, practice.Description,
+			practice.Location, practice.StartsAt, practice.EndsAt, practice.TimeZone, practice.IsGuest, practice.IsManager, practice.Response);
+}

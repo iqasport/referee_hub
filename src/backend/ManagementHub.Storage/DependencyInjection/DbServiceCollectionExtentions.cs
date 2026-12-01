@@ -114,6 +114,7 @@ public static class DbServiceCollectionExtentions
 			sp => new CachedRefereeContextProvider(sp.GetRequiredService<DbRefereeContextProvider>()));
 		services.AddScoped<ITestContextProvider, DbTestContextProvider>();
 		services.AddScoped<ITeamContextProvider, DbTeamContextProvider>();
+		services.AddScoped<ITeamPracticeContextProvider, DbTeamPracticeContextProvider>();
 		services.AddScoped<INgbContextProvider, DbNgbContextProvider>();
 		services.AddScoped<ITournamentContextProvider, DbTournamentContextProvider>();
 		services.AddScoped<ISocialAccountsProvider, DbSocialAccountsProvider>();
@@ -134,6 +135,8 @@ public static class DbServiceCollectionExtentions
 		services.AddScoped<IUpdateNgbAdminRoleCommand, UpdateNgbAdminRoleCommand>();
 		services.AddScoped<IUpdateTeamManagerRoleCommand, UpdateTeamManagerRoleCommand>();
 		services.AddScoped<ICreateTeamPracticeSeriesCommand, CreateTeamPracticeSeriesCommand>();
+		services.AddScoped<IUpdatePracticeResponseCommand, UpdatePracticeResponseCommand>();
+		services.AddScoped<IInvitePracticeGuestCommand, InvitePracticeGuestCommand>();
 		services.AddScoped<ICreateTeamInviteRequestCommand, CreateTeamInviteRequestCommand>();
 		services.AddScoped<IReviewNgbTransferCommand, ReviewNgbTransferCommand>();
 

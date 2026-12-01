@@ -1,14 +1,8 @@
 using System;
 using ManagementHub.Models.Abstraction;
+using ManagementHub.Models.Enums;
 
 namespace ManagementHub.Models.Data;
-
-public enum PracticeResponse
-{
-	Yes = 1,
-	No = 2,
-	Maybe = 3,
-}
 
 public class TeamPracticeAttendance : IIdentifiable
 {

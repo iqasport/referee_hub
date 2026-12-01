@@ -1,0 +1,71 @@
+import React from "react";
+import { fireEvent, render, screen } from "../../utils/test-utils";
+import Tournament from "./Tournaments";
+
+const mockUser = jest.fn();
+const mockTournaments = jest.fn();
+const mockPractices = jest.fn();
+const mockManagedTeams = jest.fn();
+
+jest.mock("../../CurrentUserContext", () => ({ useCurrentUser: () => mockUser() }));
+jest.mock("./hooks/useTournamentsData", () => ({ useTournamentsData: () => mockTournaments() }));
+jest.mock("../../store/teamPracticesApi", () => ({
+  useGetPracticesQuery: (...args: unknown[]) => mockPractices(...args),
+  useUpdatePracticeResponseMutation: () => [jest.fn(), { isLoading: false }],
+  useInvitePracticeGuestMutation: () => [jest.fn(), { isLoading: false }],
+}));
+jest.mock("../../store/serviceApi", () => ({
+  ...jest.requireActual("../../store/serviceApi"),
+  useGetManagedTeamsQuery: (...args: unknown[]) => mockManagedTeams(...args),
+}));
+jest.mock("./components/AddPracticeModal", () => () => null);
+jest.mock("./components/AddTournamentModal", () => () => null);
+
+const practice = {
+  id: "PR_1",
+  teamId: "TM_1",
+  teamName: "Team A",
+  name: "Training",
+  startsAt: "2027-01-01T00:30:00Z",
+  endsAt: "2027-01-01T02:00:00Z",
+  timeZone: "America/Los_Angeles",
+  isGuest: true,
+  isManager: false,
+};
+
+describe("Events practices", () => {
+  beforeEach(() => {
+    jest.useFakeTimers().setSystemTime(new Date("2026-12-01T12:00:00Z"));
+    mockUser.mockReturnValue({ isLoading: false, isError: false });
+    mockTournaments.mockReturnValue({
+      isAnonymous: false, isLoading: false, isError: false,
+      allTournaments: [], paginatedTournaments: [], publicTournamentsFromApi: [],
+    });
+    mockPractices.mockReturnValue({ currentData: [practice], isLoading: false, isError: false });
+    mockManagedTeams.mockReturnValue({ currentData: [], isError: false });
+  });
+
+  afterEach(() => jest.useRealTimers());
+
+  test("shows labeled guest practices and their time zone in list and calendar", () => {
+    render(<Tournament />);
+    expect(screen.getByText("Practice · Guest")).toBeInTheDocument();
+    expect(screen.getByText(/2026-12-31 16:30.*America\/Los_Angeles/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Calendar view" }));
+    expect(screen.getByText("Practice: Training")).toHaveClass("tc-practice-chip");
+    fireEvent.click(screen.getByRole("button", { name: "December 31: 1 event(s)" }));
+    expect(screen.getByText(/16:30 \(America\/Los_Angeles\) · Team A · Guest/)).toBeInTheDocument();
+  });
+
+  test("never displays cached practices to anonymous visitors", () => {
+    mockTournaments.mockReturnValue({
+      isAnonymous: true, isLoading: false, isError: false,
+      allTournaments: [], paginatedTournaments: [], publicTournamentsFromApi: [],
+    });
+    render(<Tournament />);
+
+    expect(mockPractices).toHaveBeenLastCalledWith(undefined, { skip: true });
+    expect(screen.queryByText("Training")).not.toBeInTheDocument();
+  });
+});

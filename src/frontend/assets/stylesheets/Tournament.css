@@ -871,6 +871,11 @@
 .tc-practice-item { background: #f9fafb; border-left: 3px solid #6b7280; }
 .tc-practice-item:hover { background: #f3f4f6; }
 .tc-event-static { cursor: default; }
+.practice-list { margin: 1rem auto; max-width: 80%; }
+.practice-list h2 { font-size: 1.25rem; font-weight: 600; margin-bottom: 0.75rem; }
+.practice-list-item { background: #fff; border: 1px solid #6b7280; border-left: 4px solid #6b7280; border-radius: 0.5rem; padding: 1rem; margin-bottom: 0.75rem; color: #1f2937; }
+.practice-list-item h3 { font-weight: 600; }
+.practice-list-label { font-weight: 600; font-size: 0.875rem; }
 .tc-event-name { color: #111827; font-size: 0.875rem; font-weight: 600; }
 .tc-event-meta { margin-top: 2px; color: #6b7280; font-size: 0.75rem; }
 

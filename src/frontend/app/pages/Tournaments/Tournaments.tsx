@@ -1,15 +1,20 @@
-import React, { useMemo, useRef } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { faCalendarAlt, faList } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useSearchParams } from "react-router-dom";
 import AddTournamentModal, { AddTournamentModalRef } from "./components/AddTournamentModal";
+import AddPracticeModal from "./components/AddPracticeModal";
+import PracticeList from "./components/PracticeList";
 import Search from "./components/Search";
 import TournamentCalendar from "./components/TournamentCalendar";
 import { TournamentList } from "./components/TournamentList";
 import { CalendarSkeleton } from "./components/TournamentSkeletons";
 import { useFilteredTournaments } from "./hooks/useFilteredTournaments";
-import { convertToDisplayFormat, useTournamentSections } from "./utils/tournamentUtils";
+import { convertToDisplayFormat, HIDE_OLD_EVENTS_AFTER_DAYS, useTournamentSections } from "./utils/tournamentUtils";
 import { useTournamentsData } from "./hooks/useTournamentsData";
+import { useCurrentUser } from "../../CurrentUserContext";
+import { useGetManagedTeamsQuery } from "../../store/serviceApi";
+import { useGetPracticesQuery } from "../../store/teamPracticesApi";
 
 const DEFAULT_PAGE_SIZE = 20;
 
@@ -22,9 +27,16 @@ const Tournament = () => {
   const viewParam = searchParams.get("view");
   const viewMode: "list" | "calendar" = viewParam === "calendar" ? "calendar" : "list";
   const modalRef = useRef<AddTournamentModalRef>(null);
+  const [practiceModalOpen, setPracticeModalOpen] = useState(false);
+  const { isLoading: isCurrentUserLoading, isError: isCurrentUserError } = useCurrentUser();
 
   const { isAnonymous, isLoading, isError, allTournaments, paginatedTournaments, publicTournamentsFromApi } =
     useTournamentsData(searchTerm, currentPage, DEFAULT_PAGE_SIZE);
+  const skipPrivateQueries = isAnonymous || isCurrentUserLoading || isCurrentUserError;
+  const { currentData: practices, isLoading: isLoadingPractices, isError: isPracticeError } =
+    useGetPracticesQuery(undefined, { skip: skipPrivateQueries });
+  const { currentData: managedTeams, isError: isManagedTeamsError } =
+    useGetManagedTeamsQuery(undefined, { skip: skipPrivateQueries });
 
   const { filteredAllTournaments, filteredPaginatedTournaments } = useFilteredTournaments(
     isAnonymous,
@@ -46,6 +58,31 @@ const Tournament = () => {
     () => filteredAllTournaments.map(convertToDisplayFormat),
     [filteredAllTournaments]
   );
+
+  const filteredPractices = useMemo(() => {
+    if (skipPrivateQueries || typeFilter) return [];
+    const search = searchTerm.trim().toLowerCase();
+    const cutoff = new Date();
+    cutoff.setHours(0, 0, 0, 0);
+    cutoff.setDate(cutoff.getDate() - HIDE_OLD_EVENTS_AFTER_DAYS);
+    return (practices || []).filter((practice) => {
+      const text = [practice.name, practice.teamName, practice.location, practice.description]
+        .filter(Boolean).join(" ").toLowerCase();
+      const end = new Date(practice.endsAt);
+      return text.includes(search) &&
+        (showOlderTournaments || Number.isNaN(end.getTime()) || end >= cutoff);
+    });
+  }, [practices, searchTerm, typeFilter, showOlderTournaments, skipPrivateQueries]);
+
+  const calendarPractices = useMemo(() => filteredPractices.map((practice) => ({
+    id: practice.id,
+    title: practice.name,
+    teamName: practice.teamName,
+    startAt: practice.startsAt,
+    timeZone: practice.timeZone,
+    location: practice.location || undefined,
+    isGuest: practice.isGuest,
+  })), [filteredPractices]);
 
   const handleSearch = (term: string) => {
     const params = new URLSearchParams(searchParams);
@@ -134,10 +171,22 @@ const Tournament = () => {
               Add Tournament
             </button>
           )}
+          {!skipPrivateQueries && managedTeams?.some((team) => team.teamId) && (
+            <button onClick={() => setPracticeModalOpen(true)} className="btn btn-primary">
+              Schedule Practice
+            </button>
+          )}
         </div>
 
         {!isAnonymous && <AddTournamentModal ref={modalRef} />}
+        {!skipPrivateQueries && managedTeams && (
+          <AddPracticeModal open={practiceModalOpen} onClose={() => setPracticeModalOpen(false)} teams={managedTeams} />
+        )}
       </div>
+
+      {isManagedTeamsError && !skipPrivateQueries && <div role="alert" className="tournament-error">Could not load teams for scheduling.</div>}
+      {isPracticeError && !skipPrivateQueries && <div role="alert" className="tournament-error">Could not load your practices.</div>}
+      {isLoadingPractices && !skipPrivateQueries && <div className="tournament-loading">Loading practices...</div>}
 
       {isLoading && viewMode === "calendar" ? (
         <CalendarSkeleton />
@@ -146,17 +195,20 @@ const Tournament = () => {
       ) : isError ? (
         <div className="tournament-error">Error loading tournaments. Please try again.</div>
       ) : viewMode === "calendar" ? (
-        <TournamentCalendar tournaments={calendarTournaments} />
+        <TournamentCalendar tournaments={calendarTournaments} practices={calendarPractices} />
       ) : (
-        <TournamentList
-          isLoading={isLoading}
-          isError={isError}
-          privateTournaments={privateTournaments}
-          publicTournaments={publicTournaments}
-          currentPage={currentPage}
-          totalCount={totalCount}
-          onPageChange={handlePageChange}
-        />
+        <>
+          <PracticeList practices={filteredPractices} />
+          <TournamentList
+            isLoading={isLoading}
+            isError={isError}
+            privateTournaments={privateTournaments}
+            publicTournaments={publicTournaments}
+            currentPage={currentPage}
+            totalCount={totalCount}
+            onPageChange={handlePageChange}
+          />
+        </>
       )}
     </>
   );

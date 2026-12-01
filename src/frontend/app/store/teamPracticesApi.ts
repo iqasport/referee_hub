@@ -1,0 +1,118 @@
+import { baseApi as api } from "./baseApi";
+export const addTagTypes = ["Practice"] as const;
+const injectedRtkApi = api
+  .enhanceEndpoints({
+    addTagTypes,
+  })
+  .injectEndpoints({
+    endpoints: (build) => ({
+      getPractices: build.query<GetPracticesApiResponse, GetPracticesApiArg>({
+        query: () => ({ url: `/api/v2/practices` }),
+        providesTags: ["Practice"],
+      }),
+      getPractice: build.query<GetPracticeApiResponse, GetPracticeApiArg>({
+        query: (queryArg) => ({ url: `/api/v2/practices/${queryArg.practiceId}` }),
+        providesTags: ["Practice"],
+      }),
+      updatePracticeResponse: build.mutation<
+        UpdatePracticeResponseApiResponse,
+        UpdatePracticeResponseApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/v2/practices/${queryArg.practiceId}/response`,
+          method: "PUT",
+          body: queryArg.updatePracticeResponseRequest,
+        }),
+        invalidatesTags: ["Practice"],
+      }),
+      invitePracticeGuest: build.mutation<
+        InvitePracticeGuestApiResponse,
+        InvitePracticeGuestApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/v2/teams/${queryArg.teamId}/practices/${queryArg.practiceId}/guests`,
+          method: "POST",
+          body: queryArg.invitePracticeGuestRequest,
+        }),
+        invalidatesTags: ["Practice"],
+      }),
+      createPractices: build.mutation<CreatePracticesApiResponse, CreatePracticesApiArg>({
+        query: (queryArg) => ({
+          url: `/api/v2/teams/${queryArg.teamId}/practices`,
+          method: "POST",
+          body: queryArg.createTeamPracticeRequest,
+        }),
+        invalidatesTags: ["Practice"],
+      }),
+    }),
+    overrideExisting: false,
+  });
+export { injectedRtkApi as teamPracticesApi };
+export type GetPracticesApiResponse = /** status 200 Success */ PracticeViewModel[];
+export type GetPracticesApiArg = void;
+export type GetPracticeApiResponse = /** status 200 Success */ PracticeViewModel;
+export type GetPracticeApiArg = {
+  practiceId: string;
+};
+export type UpdatePracticeResponseApiResponse = /** status 204 No Content */ void;
+export type UpdatePracticeResponseApiArg = {
+  practiceId: string;
+  updatePracticeResponseRequest: UpdatePracticeResponseRequest;
+};
+export type InvitePracticeGuestApiResponse = /** status 204 No Content */ void;
+export type InvitePracticeGuestApiArg = {
+  teamId: string;
+  practiceId: string;
+  invitePracticeGuestRequest: InvitePracticeGuestRequest;
+};
+export type CreatePracticesApiResponse = /** status 201 Created */ string[];
+export type CreatePracticesApiArg = {
+  teamId: string;
+  createTeamPracticeRequest: CreateTeamPracticeRequest;
+};
+export type PracticeResponse = "Yes" | "No" | "Maybe";
+export type PracticeViewModel = {
+  id: string;
+  teamId: string;
+  teamName: string;
+  name: string;
+  description?: string | null;
+  location?: string | null;
+  startsAt: string;
+  endsAt: string;
+  timeZone: string;
+  isGuest: boolean;
+  isManager: boolean;
+  response?: PracticeResponse;
+};
+export type ProblemDetails = {
+  type?: string | null;
+  title?: string | null;
+  status?: number | null;
+  detail?: string | null;
+  instance?: string | null;
+  [key: string]: any;
+};
+export type UpdatePracticeResponseRequest = {
+  response: PracticeResponse;
+};
+export type InvitePracticeGuestRequest = {
+  email: string;
+};
+export type CreateTeamPracticeRequest = {
+  name: string;
+  description?: string | null;
+  location?: string | null;
+  date: string;
+  time: string;
+  durationMinutes: number;
+  timeZone: string;
+  repeatUntil?: string | null;
+};
+export const {
+  useGetPracticesQuery,
+  useGetPracticeQuery,
+  useUpdatePracticeResponseMutation,
+  useInvitePracticeGuestMutation,
+  useCreatePracticesMutation,
+} = injectedRtkApi;

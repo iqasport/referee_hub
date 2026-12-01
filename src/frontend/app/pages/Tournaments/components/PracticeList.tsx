@@ -1,0 +1,95 @@
+import React, { useState } from "react";
+import { DateTime } from "luxon";
+import {
+  PracticeResponse,
+  PracticeViewModel,
+  useInvitePracticeGuestMutation,
+  useUpdatePracticeResponseMutation,
+} from "../../../store/teamPracticesApi";
+
+interface PracticeListProps {
+  practices: PracticeViewModel[];
+}
+
+const PracticeItem: React.FC<{ practice: PracticeViewModel }> = ({ practice }) => {
+  const [updateResponse, { isLoading: isResponding }] = useUpdatePracticeResponseMutation();
+  const [inviteGuest, { isLoading: isInviting }] = useInvitePracticeGuestMutation();
+  const [email, setEmail] = useState("");
+  const [responseError, setResponseError] = useState(false);
+  const [inviteStatus, setInviteStatus] = useState<"success" | "error" | null>(null);
+  const start = DateTime.fromISO(practice.startsAt, { setZone: true }).setZone(practice.timeZone);
+  const end = DateTime.fromISO(practice.endsAt, { setZone: true }).setZone(practice.timeZone);
+
+  const respond = async (response: PracticeResponse) => {
+    setResponseError(false);
+    try {
+      await updateResponse({ practiceId: practice.id, updatePracticeResponseRequest: { response } }).unwrap();
+    } catch {
+      setResponseError(true);
+    }
+  };
+
+  const invite = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setInviteStatus(null);
+    try {
+      await inviteGuest({
+        teamId: practice.teamId,
+        practiceId: practice.id,
+        invitePracticeGuestRequest: { email },
+      }).unwrap();
+      setEmail("");
+      setInviteStatus("success");
+    } catch {
+      setInviteStatus("error");
+    }
+  };
+
+  return (
+    <article className="practice-list-item">
+      <div className="practice-list-label">Practice{practice.isGuest && " · Guest"}</div>
+      <h3>{practice.name}</h3>
+      <div>{practice.teamName}</div>
+      {start.isValid && end.isValid ? (
+        <div>{start.toFormat("yyyy-MM-dd HH:mm")} – {end.toFormat("yyyy-MM-dd HH:mm")} ({practice.timeZone})</div>
+      ) : (
+        <div role="alert">Practice time or time zone is invalid.</div>
+      )}
+      {practice.location && <div>{practice.location}</div>}
+      <div role="group" aria-label={`Response to ${practice.name}`}>
+        <span>Your response: {practice.response || "Not answered"} </span>
+        {(["Yes", "No", "Maybe"] as PracticeResponse[]).map((response) => (
+          <button key={response} type="button" disabled={isResponding}
+            aria-pressed={practice.response === response} onClick={() => respond(response)}>
+            {response}
+          </button>
+        ))}
+      </div>
+      {responseError && <div role="alert">Could not save your response. Please try again.</div>}
+      {practice.isManager && (
+        <form onSubmit={invite}>
+          <label>
+            Invite a guest by email
+            <input type="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
+          </label>
+          <button type="submit" disabled={isInviting}>Add guest</button>
+          {inviteStatus === "success" && <div role="status">Guest added to this practice.</div>}
+          {inviteStatus === "error" && <div role="alert">Could not add guest. Check the email and try again.</div>}
+        </form>
+      )}
+    </article>
+  );
+};
+
+const PracticeList: React.FC<PracticeListProps> = ({ practices }) => {
+  if (practices.length === 0) return null;
+
+  return (
+    <section className="practice-list" aria-label="Practices">
+      <h2>Practices</h2>
+      {practices.map((practice) => <PracticeItem key={practice.id} practice={practice} />)}
+    </section>
+  );
+};
+
+export default PracticeList;
