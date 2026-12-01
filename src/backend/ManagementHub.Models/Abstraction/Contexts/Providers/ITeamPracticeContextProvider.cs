@@ -25,5 +25,9 @@ public interface ITeamPracticeContextProvider
 		bool IsManager,
 		PracticeResponse? Response);
 
+	public sealed record Attendee(UserIdentifier UserId, string? FirstName, string? LastName, bool IsGuest, PracticeResponse? Response);
+
 	Task<IReadOnlyList<Practice>> GetVisibleAsync(UserIdentifier userId, PracticeIdentifier? practiceId, CancellationToken cancellationToken);
+	Task<IReadOnlyList<Attendee>?> GetAttendanceAsync(
+		TeamIdentifier teamId, PracticeIdentifier practiceId, UserIdentifier managerId, CancellationToken cancellationToken);
 }

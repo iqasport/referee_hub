@@ -63,4 +63,41 @@ public sealed class DbTeamPracticeContextProvider : ITeamPracticeContextProvider
 			practice.IsManager,
 			practice.Response)).ToArray();
 	}
+
+	public async Task<IReadOnlyList<ITeamPracticeContextProvider.Attendee>?> GetAttendanceAsync(
+		TeamIdentifier teamId, PracticeIdentifier practiceId, UserIdentifier managerId, CancellationToken cancellationToken)
+	{
+		var managedTeams = this.dbContext.ManagedTeamIds(managerId);
+		var uniqueId = practiceId.ToString();
+		var practiceDbId = await this.dbContext.TeamPractices.AsNoTracking()
+			.Where(practice => practice.UniqueId == uniqueId && practice.Series.TeamId == teamId.Id &&
+				practice.CancelledAt == null && managedTeams.Contains(practice.Series.TeamId))
+			.Select(practice => (long?)practice.Id).SingleOrDefaultAsync(cancellationToken);
+		if (!practiceDbId.HasValue) return null;
+
+		var memberIds = this.dbContext.CurrentPracticeTeamMembers().Where(member => member.TeamId == teamId.Id)
+			.Select(member => member.RefereeId!.Value);
+		var managerIds = this.dbContext.TeamManagers.AsNoTracking().Where(manager => manager.TeamId == teamId.Id)
+			.Select(manager => manager.UserId);
+		var guestIds = this.dbContext.TeamPracticeGuests.AsNoTracking().Where(guest => guest.PracticeId == practiceDbId.Value)
+			.Select(guest => guest.UserId);
+		var attendees = await this.dbContext.Users.AsNoTracking()
+			.Where(user => memberIds.Contains(user.Id) || managerIds.Contains(user.Id) || guestIds.Contains(user.Id))
+			.OrderBy(user => user.LastName).ThenBy(user => user.FirstName).ThenBy(user => user.Id)
+			.Select(user => new
+			{
+				user.Id,
+				user.UniqueId,
+				user.FirstName,
+				user.LastName,
+				IsGuest = !memberIds.Contains(user.Id) && !managerIds.Contains(user.Id),
+				Response = this.dbContext.TeamPracticeAttendance
+					.Where(attendance => attendance.PracticeId == practiceDbId.Value && attendance.UserId == user.Id)
+					.Select(attendance => attendance.Response).FirstOrDefault(),
+			}).ToListAsync(cancellationToken);
+
+		return attendees.Select(attendee => new ITeamPracticeContextProvider.Attendee(
+			attendee.UniqueId is null ? UserIdentifier.FromLegacyUserId(attendee.Id) : UserIdentifier.Parse(attendee.UniqueId),
+			attendee.FirstName, attendee.LastName, attendee.IsGuest, attendee.Response)).ToArray();
+	}
 }

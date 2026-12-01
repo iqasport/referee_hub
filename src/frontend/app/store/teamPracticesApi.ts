@@ -36,6 +36,15 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["Practice"],
       }),
+      getPracticeAttendance: build.query<
+        GetPracticeAttendanceApiResponse,
+        GetPracticeAttendanceApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/v2/teams/${queryArg.teamId}/practices/${queryArg.practiceId}/attendance`,
+        }),
+        providesTags: ["Practice"],
+      }),
       createPractices: build.mutation<CreatePracticesApiResponse, CreatePracticesApiArg>({
         query: (queryArg) => ({
           url: `/api/v2/teams/${queryArg.teamId}/practices`,
@@ -64,6 +73,12 @@ export type InvitePracticeGuestApiArg = {
   teamId: string;
   practiceId: string;
   invitePracticeGuestRequest: InvitePracticeGuestRequest;
+};
+export type GetPracticeAttendanceApiResponse =
+  /** status 200 Success */ PracticeAttendeeViewModel[];
+export type GetPracticeAttendanceApiArg = {
+  teamId: string;
+  practiceId: string;
 };
 export type CreatePracticesApiResponse = /** status 201 Created */ string[];
 export type CreatePracticesApiArg = {
@@ -99,6 +114,13 @@ export type UpdatePracticeResponseRequest = {
 export type InvitePracticeGuestRequest = {
   email: string;
 };
+export type PracticeAttendeeViewModel = {
+  userId: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  isGuest: boolean;
+  response?: PracticeResponse;
+};
 export type CreateTeamPracticeRequest = {
   name: string;
   description?: string | null;
@@ -114,5 +136,6 @@ export const {
   useGetPracticeQuery,
   useUpdatePracticeResponseMutation,
   useInvitePracticeGuestMutation,
+  useGetPracticeAttendanceQuery,
   useCreatePracticesMutation,
 } = injectedRtkApi;

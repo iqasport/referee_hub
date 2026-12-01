@@ -95,6 +95,20 @@ public class TeamPracticesApiIntegrationTests
 		var visible = await guest.GetFromJsonAsync<JsonElement[]>("/api/v2/practices");
 		Assert.Single(visible!);
 		Assert.Equal(ids[0], visible![0].GetProperty("id").GetString());
+
+		var attendanceUrl = $"/api/v2/teams/TM_1/practices/{ids[0]}/attendance";
+		Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(attendanceUrl)).StatusCode);
+		Assert.Equal(HttpStatusCode.Forbidden, (await player.GetAsync(attendanceUrl)).StatusCode);
+		Assert.Equal(HttpStatusCode.Forbidden, (await guest.GetAsync(attendanceUrl)).StatusCode);
+		Assert.Equal(HttpStatusCode.Forbidden, (await manager.GetAsync($"/api/v2/teams/TM_2/practices/{ids[0]}/attendance")).StatusCode);
+		var attendance = await manager.GetFromJsonAsync<JsonElement[]>(attendanceUrl);
+		Assert.NotNull(attendance);
+		Assert.Contains(attendance!, attendee => !attendee.GetProperty("isGuest").GetBoolean() &&
+			attendee.TryGetProperty("response", out var response) && response.GetString() == "No");
+		Assert.Contains(attendance!, attendee => attendee.GetProperty("isGuest").GetBoolean() &&
+			attendee.TryGetProperty("response", out var response) && response.GetString() == "Maybe");
+		var otherAttendance = await manager.GetFromJsonAsync<JsonElement[]>($"/api/v2/teams/TM_1/practices/{ids[1]}/attendance");
+		Assert.DoesNotContain(otherAttendance!, attendee => attendee.GetProperty("isGuest").GetBoolean());
 	}
 
 	private sealed class PracticeWebApplicationFactory : WebApplicationFactory<Program>

@@ -3,6 +3,7 @@ import { DateTime } from "luxon";
 import {
   PracticeResponse,
   PracticeViewModel,
+  useGetPracticeAttendanceQuery,
   useInvitePracticeGuestMutation,
   useUpdatePracticeResponseMutation,
 } from "../../../store/teamPracticesApi";
@@ -11,12 +12,34 @@ interface PracticeListProps {
   practices: PracticeViewModel[];
 }
 
+const PracticeAttendance: React.FC<{ practice: PracticeViewModel }> = ({ practice }) => {
+  const { currentData, isFetching, isError } = useGetPracticeAttendanceQuery(
+    { teamId: practice.teamId, practiceId: practice.id },
+    { refetchOnMountOrArgChange: true }
+  );
+  if (isFetching) return <div role="status">Loading attendance...</div>;
+  if (isError) return <div role="alert">Could not load attendance.</div>;
+  if (!currentData) return null;
+
+  return (
+    <ul aria-label={`Attendance for ${practice.name}`}>
+      {currentData.map((attendee) => (
+        <li key={attendee.userId}>
+          {[attendee.firstName, attendee.lastName].filter(Boolean).join(" ") || "Unnamed attendee"}
+          {attendee.isGuest && " · Guest"}: {attendee.response || "Not answered"}
+        </li>
+      ))}
+    </ul>
+  );
+};
+
 const PracticeItem: React.FC<{ practice: PracticeViewModel }> = ({ practice }) => {
   const [updateResponse, { isLoading: isResponding }] = useUpdatePracticeResponseMutation();
   const [inviteGuest, { isLoading: isInviting }] = useInvitePracticeGuestMutation();
   const [email, setEmail] = useState("");
   const [responseError, setResponseError] = useState(false);
   const [inviteStatus, setInviteStatus] = useState<"success" | "error" | null>(null);
+  const [showAttendance, setShowAttendance] = useState(false);
   const start = DateTime.fromISO(practice.startsAt, { setZone: true }).setZone(practice.timeZone);
   const end = DateTime.fromISO(practice.endsAt, { setZone: true }).setZone(practice.timeZone);
 
@@ -67,15 +90,21 @@ const PracticeItem: React.FC<{ practice: PracticeViewModel }> = ({ practice }) =
       </div>
       {responseError && <div role="alert">Could not save your response. Please try again.</div>}
       {practice.isManager && (
-        <form onSubmit={invite}>
-          <label>
-            Invite a guest by email
-            <input type="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
-          </label>
-          <button type="submit" disabled={isInviting}>Add guest</button>
-          {inviteStatus === "success" && <div role="status">Guest added to this practice.</div>}
-          {inviteStatus === "error" && <div role="alert">Could not add guest. Check the email and try again.</div>}
-        </form>
+        <>
+          <button type="button" aria-expanded={showAttendance} onClick={() => setShowAttendance(!showAttendance)}>
+            {showAttendance ? "Hide attendance" : "Show attendance"}
+          </button>
+          {showAttendance && <PracticeAttendance practice={practice} />}
+          <form onSubmit={invite}>
+            <label>
+              Invite a guest by email
+              <input type="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
+            </label>
+            <button type="submit" disabled={isInviting}>Add guest</button>
+            {inviteStatus === "success" && <div role="status">Guest added to this practice.</div>}
+            {inviteStatus === "error" && <div role="alert">Could not add guest. Check the email and try again.</div>}
+          </form>
+        </>
       )}
     </article>
   );

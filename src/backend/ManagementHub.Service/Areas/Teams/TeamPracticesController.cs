@@ -4,6 +4,7 @@ using ManagementHub.Models.Abstraction.Contexts.Providers;
 using ManagementHub.Models.Domain.General;
 using ManagementHub.Models.Domain.Practices;
 using ManagementHub.Models.Domain.Team;
+using ManagementHub.Models.Domain.User;
 using ManagementHub.Models.Enums;
 using ManagementHub.Service.Authorization;
 using ManagementHub.Service.Contexts;
@@ -106,6 +107,21 @@ public sealed class TeamPracticesController : ControllerBase
 		};
 	}
 
+	/// <summary>List the responses for one practice managed by the current user.</summary>
+	[HttpGet("teams/{teamId}/practices/{practiceId}/attendance")]
+	[Authorize(AuthorizationPolicies.TeamManagerPolicy)]
+	[Tags("Practice")]
+	[ProducesResponseType(typeof(IReadOnlyList<PracticeAttendeeViewModel>), StatusCodes.Status200OK)]
+	[ProducesResponseType(StatusCodes.Status403Forbidden)]
+	[ProducesResponseType(StatusCodes.Status404NotFound)]
+	public async Task<ActionResult<IReadOnlyList<PracticeAttendeeViewModel>>> GetPracticeAttendance(
+		[FromRoute] TeamIdentifier teamId, [FromRoute] PracticeIdentifier practiceId, CancellationToken cancellationToken)
+	{
+		var user = await this.currentUser.GetCurrentUserContextAsync();
+		var result = await this.practices.GetAttendanceAsync(teamId, practiceId, user.UserId, cancellationToken);
+		return result is null ? this.NotFound() : this.Ok(result.Select(PracticeAttendeeViewModel.FromAttendee).ToArray());
+	}
+
 	/// <summary>Schedule a single practice or weekly series for a managed team.</summary>
 	[HttpPost("teams/{teamId}/practices")]
 	[Authorize(AuthorizationPolicies.TeamManagerPolicy)]
@@ -172,6 +188,18 @@ public sealed record InvitePracticeGuestRequest
 {
 	[Required, EmailAddress]
 	public required string Email { get; init; }
+}
+
+/// <summary>An eligible attendee and their response to a practice.</summary>
+public sealed record PracticeAttendeeViewModel(
+	[property: Required] UserIdentifier UserId,
+	string? FirstName,
+	string? LastName,
+	[property: Required] bool IsGuest,
+	PracticeResponse? Response)
+{
+	public static PracticeAttendeeViewModel FromAttendee(ITeamPracticeContextProvider.Attendee attendee) =>
+		new(attendee.UserId, attendee.FirstName, attendee.LastName, attendee.IsGuest, attendee.Response);
 }
 
 /// <summary>A practice visible to the current user.</summary>
