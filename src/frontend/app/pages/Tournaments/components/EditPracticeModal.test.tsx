@@ -11,7 +11,7 @@ const practice = {
   id: "PR_1", teamId: "TM_1", teamName: "Team A", name: "Training",
   description: "Drills", location: "Field",
   startsAt: "2027-03-21T09:00:00Z", endsAt: "2027-03-21T10:30:00Z",
-  timeZone: "Europe/Madrid", isGuest: false, isManager: true,
+  timeZone: "Europe/Madrid", isGuest: false, isManager: true, remindByEmail: false, remindInApp: false,
 };
 
 beforeEach(() => mockUpdate.mockReset());

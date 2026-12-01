@@ -18,4 +18,9 @@ Managers can edit one occurrence or the selected occurrence and later
 occurrences. Series edits preserve the existing gaps between local practice
 dates, as well as each occurrence's responses and guest invitations.
 
-Practice reminders are not yet available.
+Participants can choose no reminder or a reminder 1 hour, 24 hours, or 1 week
+before a practice, delivered in-app, by email, or both. The reminder job checks
+current access and cancellation before delivery and retries failures while the
+practice is still upcoming. Rescheduling resets reminder delivery and archives
+outdated in-app reminders. Email delivery is at least once: a worker failure
+after an email is sent but before its delivery is recorded can cause a duplicate.

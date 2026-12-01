@@ -32,12 +32,14 @@ const practice = {
   timeZone: "America/Los_Angeles",
   isGuest: true,
   isManager: false,
+  remindByEmail: false,
+  remindInApp: false,
 };
 
 describe("Events practices", () => {
   beforeEach(() => {
     jest.useFakeTimers().setSystemTime(new Date("2026-12-01T12:00:00Z"));
-    mockUser.mockReturnValue({ isLoading: false, isError: false });
+    mockUser.mockReturnValue({ currentUser: { userId: "U_1" }, isLoading: false, isError: false });
     mockTournaments.mockReturnValue({
       isAnonymous: false, isLoading: false, isError: false,
       allTournaments: [], paginatedTournaments: [], publicTournamentsFromApi: [],
@@ -66,7 +68,10 @@ describe("Events practices", () => {
     });
     render(<Tournament />);
 
-    expect(mockPractices).toHaveBeenLastCalledWith(undefined, { skip: true });
+    expect(mockPractices).toHaveBeenLastCalledWith(
+      { cacheScope: JSON.stringify(["U_1", ""]) },
+      { skip: true, refetchOnMountOrArgChange: true }
+    );
     expect(screen.queryByText("Training")).not.toBeInTheDocument();
   });
 });

@@ -7,7 +7,13 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading.Tasks;
 using ManagementHub.IntegrationTests.Helpers;
+using ManagementHub.Models.Abstraction.Commands;
+using ManagementHub.Models.Abstraction.Commands.Mailers;
+using ManagementHub.Models.Data;
+using ManagementHub.Models.Domain.Notification;
+using ManagementHub.Models.Domain.User;
 using ManagementHub.Service;
+using ManagementHub.Service.Services;
 using ManagementHub.Storage;
 using Microsoft.Data.Sqlite;
 using Microsoft.AspNetCore.Hosting;
@@ -22,6 +28,111 @@ namespace ManagementHub.IntegrationTests;
 
 public class TeamPracticesApiIntegrationTests
 {
+	[Fact]
+	public async Task Reminders_ContinuePastFailedBatch()
+	{
+		using var factory = new PracticeWebApplicationFactory();
+		using var manager = factory.CreateClient();
+		await AuthenticationHelper.AuthenticateAsAsync(manager, "team_manager@example.com", "password");
+		var create = await manager.PostAsJsonAsync("/api/v2/teams/TM_1/practices", new
+		{
+			name = "Practice", date = "2027-03-21", time = "10:00:00", durationMinutes = 90, timeZone = "Europe/Madrid"
+		});
+		Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+
+		using var scope = factory.Services.CreateScope();
+		var db = scope.ServiceProvider.GetRequiredService<ManagementHubDbContext>();
+		var template = await db.TeamPractices.AsNoTracking().SingleAsync();
+		var player = await db.Users.AsNoTracking().SingleAsync(user => user.Email == "referee@example.com");
+		for (var i = 0; i < 201; i++)
+		{
+			db.TeamPractices.Add(new TeamPractice
+			{
+				UniqueId = $"batch-{i}", SeriesId = template.SeriesId, Name = template.Name,
+				StartsAt = template.StartsAt, EndsAt = template.EndsAt, TimeZone = template.TimeZone,
+				CreatedAt = template.CreatedAt, UpdatedAt = template.UpdatedAt,
+				Attendance = new[] { new TeamPracticeAttendance
+				{
+					UserId = player.Id, ReminderMinutes = 60, RemindByEmail = true, UpdatedAt = template.UpdatedAt
+				} }
+			});
+		}
+		await db.SaveChangesAsync();
+		var email = scope.ServiceProvider.GetRequiredService<RecordingPracticeEmail>();
+		email.FailRemaining = 200;
+		var command = scope.ServiceProvider.GetRequiredService<IProcessPracticeRemindersCommand>();
+		await Assert.ThrowsAsync<InvalidOperationException>(() =>
+			command.ExecuteAsync(new DateTime(2027, 3, 21, 8, 0, 0, DateTimeKind.Utc), default));
+		Assert.Single(email.Recipients);
+	}
+
+	[Fact]
+	public async Task Reminders_AreDueOnceAndSkipRevokedGuests()
+	{
+		using var factory = new PracticeWebApplicationFactory();
+		using var manager = factory.CreateClient();
+		using var player = factory.CreateClient();
+		using var guest = factory.CreateClient();
+		await AuthenticationHelper.AuthenticateAsAsync(manager, "team_manager@example.com", "password");
+		await AuthenticationHelper.AuthenticateAsAsync(player, "referee@example.com", "password");
+		await AuthenticationHelper.AuthenticateAsAsync(guest, "ngb_admin@example.com", "password");
+		var create = await manager.PostAsJsonAsync("/api/v2/teams/TM_1/practices", new
+		{
+			name = "Practice", date = "2027-03-21", time = "10:00:00", durationMinutes = 90, timeZone = "Europe/Madrid"
+		});
+		var practiceId = (await create.Content.ReadFromJsonAsync<string[]>())![0];
+		Assert.Equal(HttpStatusCode.NoContent, (await manager.PostAsJsonAsync(
+			$"/api/v2/teams/TM_1/practices/{practiceId}/guests", new { email = "ngb_admin@example.com" })).StatusCode);
+		var reminder = new { reminderMinutes = 60, remindByEmail = true, remindInApp = true };
+		Assert.Equal(HttpStatusCode.NoContent, (await player.PutAsJsonAsync($"/api/v2/practices/{practiceId}/reminder", reminder)).StatusCode);
+		Assert.Equal(HttpStatusCode.NoContent, (await guest.PutAsJsonAsync($"/api/v2/practices/{practiceId}/reminder", reminder)).StatusCode);
+
+		using var scope = factory.Services.CreateScope();
+		var db = scope.ServiceProvider.GetRequiredService<ManagementHubDbContext>();
+		var guestInvitation = await db.TeamPracticeGuests.SingleAsync();
+		db.TeamPracticeGuests.Remove(guestInvitation);
+		await db.SaveChangesAsync();
+		var command = scope.ServiceProvider.GetRequiredService<IProcessPracticeRemindersCommand>();
+		var email = scope.ServiceProvider.GetRequiredService<RecordingPracticeEmail>();
+		var due = new DateTime(2027, 3, 21, 8, 0, 0, DateTimeKind.Utc);
+		await command.ExecuteAsync(due.AddMinutes(-1), default);
+		Assert.Empty(email.Recipients);
+		Assert.Equal(0, await db.Notifications.CountAsync(n => n.Type == NotificationType.PracticeReminder));
+
+		email.FailNext = true;
+		await Assert.ThrowsAsync<InvalidOperationException>(() => command.ExecuteAsync(due, default));
+		Assert.Equal(1, await db.Notifications.CountAsync(n => n.Type == NotificationType.PracticeReminder));
+		Assert.Empty(email.Recipients);
+		await command.ExecuteAsync(due, default);
+		Assert.Single(email.Recipients);
+		Assert.NotNull((await db.TeamPracticeAttendance.AsNoTracking().SingleAsync(item => item.User.Email == "referee@example.com")).EmailReminderSentAt);
+		await command.ExecuteAsync(due, default);
+		Assert.Equal(new[] { "referee@example.com" }, email.Recipients);
+		Assert.Equal(1, await db.Notifications.CountAsync(n => n.Type == NotificationType.PracticeReminder));
+
+		Assert.Equal(HttpStatusCode.NoContent, (await manager.PutAsJsonAsync($"/api/v2/teams/TM_1/practices/{practiceId}", new
+		{
+			name = "Rescheduled", date = "2027-03-22", time = "10:00:00", durationMinutes = 90, timeZone = "Europe/Madrid"
+		})).StatusCode);
+		var rescheduled = await db.TeamPracticeAttendance.AsNoTracking().SingleAsync(item => item.User.Email == "referee@example.com");
+		Assert.Null(rescheduled.EmailReminderSentAt);
+		Assert.Null(rescheduled.InAppReminderSentAt);
+		await command.ExecuteAsync(due, default);
+		Assert.Single(email.Recipients);
+		await command.ExecuteAsync(due.AddDays(1), default);
+		Assert.Equal(2, email.Recipients.Count);
+		Assert.Equal(2, await db.Notifications.CountAsync(n => n.Type == NotificationType.PracticeReminder));
+		var playerUser = await db.Users.AsNoTracking().SingleAsync(user => user.Email == "referee@example.com");
+		var playerId = playerUser.UniqueId is null ? UserIdentifier.FromLegacyUserId(playerUser.Id) : UserIdentifier.Parse(playerUser.UniqueId);
+		var notifications = scope.ServiceProvider.GetRequiredService<INotificationService>();
+		var reminderNotification = Assert.Single((await notifications.GetActiveNotificationsAsync(playerId)).Where(item => item.Type == NotificationType.PracticeReminder));
+		Assert.Equal(HttpStatusCode.NoContent, (await manager.DeleteAsync($"/api/v2/teams/TM_1/practices/{practiceId}")).StatusCode);
+		Assert.Empty((await notifications.GetActiveNotificationsAsync(playerId)).Where(item => item.Type == NotificationType.PracticeReminder));
+		Assert.Null(await notifications.MarkAsReadAsync(playerId, reminderNotification.Id));
+		await command.ExecuteAsync(due.AddDays(1), default);
+		Assert.Equal(2, email.Recipients.Count);
+	}
+
 	[Fact]
 	public async Task UpdatePractice_PreservesOccurrenceDataAndLocalDatesAcrossDst()
 	{
@@ -216,6 +327,22 @@ public class TeamPracticesApiIntegrationTests
 		Assert.Equal(HttpStatusCode.NoContent, (await guest.PutAsJsonAsync($"/api/v2/practices/{ids[0]}/response", new { response = "Maybe" })).StatusCode);
 		var updatedGuestPractice = await guest.GetFromJsonAsync<JsonElement>($"/api/v2/practices/{ids[0]}");
 		Assert.Equal("Maybe", updatedGuestPractice.GetProperty("response").GetString());
+		var reminderUrl = $"/api/v2/practices/{ids[0]}/reminder";
+		Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PutAsJsonAsync(reminderUrl, new { reminderMinutes = 60, remindInApp = true })).StatusCode);
+		Assert.Equal(HttpStatusCode.NotFound, (await guest.PutAsJsonAsync($"/api/v2/practices/{ids[1]}/reminder", new { reminderMinutes = 60, remindInApp = true })).StatusCode);
+		Assert.Equal(HttpStatusCode.BadRequest, (await guest.PutAsJsonAsync(reminderUrl, new { reminderMinutes = 30, remindInApp = true })).StatusCode);
+		Assert.Equal(HttpStatusCode.BadRequest, (await guest.PutAsJsonAsync(reminderUrl, new { reminderMinutes = 60 })).StatusCode);
+		Assert.Equal(HttpStatusCode.BadRequest, (await guest.PutAsJsonAsync(reminderUrl, new { remindInApp = true })).StatusCode);
+		Assert.Equal(HttpStatusCode.NoContent, (await guest.PutAsJsonAsync(reminderUrl, new { reminderMinutes = 1440, remindByEmail = true, remindInApp = true })).StatusCode);
+		var withReminder = await guest.GetFromJsonAsync<JsonElement>($"/api/v2/practices/{ids[0]}");
+		Assert.Equal(1440, withReminder.GetProperty("reminderMinutes").GetInt32());
+		Assert.True(withReminder.GetProperty("remindByEmail").GetBoolean());
+		Assert.True(withReminder.GetProperty("remindInApp").GetBoolean());
+		Assert.Equal("Maybe", withReminder.GetProperty("response").GetString());
+		Assert.Equal(HttpStatusCode.NoContent, (await guest.PutAsJsonAsync(reminderUrl, new { })).StatusCode);
+		var disabledReminder = await guest.GetFromJsonAsync<JsonElement>($"/api/v2/practices/{ids[0]}");
+		Assert.False(disabledReminder.GetProperty("remindByEmail").GetBoolean());
+		Assert.False(disabledReminder.GetProperty("remindInApp").GetBoolean());
 		var visible = await guest.GetFromJsonAsync<JsonElement[]>("/api/v2/practices");
 		Assert.Single(visible!);
 		Assert.Equal(ids[0], visible![0].GetProperty("id").GetString());
@@ -261,6 +388,9 @@ public class TeamPracticesApiIntegrationTests
 			{
 				services.RemoveAll<DbContextOptions<ManagementHubDbContext>>();
 				services.AddDbContext<ManagementHubDbContext>(options => options.UseSqlite(this.connection));
+				services.RemoveAll<ISendPracticeReminderEmail>();
+				services.AddSingleton<RecordingPracticeEmail>();
+				services.AddSingleton<ISendPracticeReminderEmail>(provider => provider.GetRequiredService<RecordingPracticeEmail>());
 			});
 		}
 
@@ -268,6 +398,30 @@ public class TeamPracticesApiIntegrationTests
 		{
 			base.Dispose(disposing);
 			if (disposing) this.connection.Dispose();
+		}
+
+	}
+
+	private sealed class RecordingPracticeEmail : ISendPracticeReminderEmail
+	{
+		public List<string> Recipients { get; } = new();
+		public bool FailNext { get; set; }
+		public int FailRemaining { get; set; }
+
+		public Task SendAsync(string email, string practiceName, string teamName, DateTime localStart, string timeZone, System.Threading.CancellationToken cancellationToken)
+		{
+			if (this.FailNext)
+			{
+				this.FailNext = false;
+				throw new InvalidOperationException("Simulated email failure");
+			}
+			if (this.FailRemaining > 0)
+			{
+				this.FailRemaining--;
+				throw new InvalidOperationException("Simulated email failure");
+			}
+			this.Recipients.Add(email);
+			return Task.CompletedTask;
 		}
 	}
 }

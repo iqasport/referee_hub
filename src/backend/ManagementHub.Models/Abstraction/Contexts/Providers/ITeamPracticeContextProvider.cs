@@ -23,7 +23,10 @@ public interface ITeamPracticeContextProvider
 		string TimeZone,
 		bool IsGuest,
 		bool IsManager,
-		PracticeResponse? Response);
+		PracticeResponse? Response,
+		int? ReminderMinutes,
+		bool RemindByEmail,
+		bool RemindInApp);
 
 	public sealed record Attendee(UserIdentifier UserId, string? FirstName, string? LastName, bool IsGuest, PracticeResponse? Response);
 

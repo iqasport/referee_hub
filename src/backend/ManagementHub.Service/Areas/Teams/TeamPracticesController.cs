@@ -27,6 +27,7 @@ public sealed class TeamPracticesController : ControllerBase
 	private readonly IInvitePracticeGuestCommand inviteGuest;
 	private readonly ICancelTeamPracticeCommand cancelPractice;
 	private readonly IUpdateTeamPracticeCommand updatePractice;
+	private readonly IUpdatePracticeReminderCommand updateReminder;
 	private readonly IUserContextAccessor currentUser;
 
 	public TeamPracticesController(
@@ -36,6 +37,7 @@ public sealed class TeamPracticesController : ControllerBase
 		IInvitePracticeGuestCommand inviteGuest,
 		ICancelTeamPracticeCommand cancelPractice,
 		IUpdateTeamPracticeCommand updatePractice,
+		IUpdatePracticeReminderCommand updateReminder,
 		IUserContextAccessor currentUser)
 	{
 		this.practices = practices;
@@ -44,6 +46,7 @@ public sealed class TeamPracticesController : ControllerBase
 		this.inviteGuest = inviteGuest;
 		this.cancelPractice = cancelPractice;
 		this.updatePractice = updatePractice;
+		this.updateReminder = updateReminder;
 		this.currentUser = currentUser;
 	}
 
@@ -84,6 +87,27 @@ public sealed class TeamPracticesController : ControllerBase
 			IUpdatePracticeResponseCommand.Outcome.NotFound => this.NotFound(),
 			IUpdatePracticeResponseCommand.Outcome.InvalidResponse => this.BadRequest("Invalid practice response."),
 			_ => throw new InvalidOperationException("Unknown practice response outcome."),
+		};
+	}
+
+	/// <summary>Set or disable the current user's reminder for one visible practice.</summary>
+	[HttpPut("practices/{practiceId}/reminder")]
+	[Tags("Practice")]
+	[ProducesResponseType(StatusCodes.Status204NoContent)]
+	[ProducesResponseType(StatusCodes.Status400BadRequest)]
+	[ProducesResponseType(StatusCodes.Status404NotFound)]
+	public async Task<IActionResult> UpdatePracticeReminder(
+		[FromRoute] PracticeIdentifier practiceId, [FromBody] UpdatePracticeReminderRequest request, CancellationToken cancellationToken)
+	{
+		var user = await this.currentUser.GetCurrentUserContextAsync();
+		var result = await this.updateReminder.ExecuteAsync(
+			practiceId, user.UserId, request.ReminderMinutes, request.RemindByEmail, request.RemindInApp, cancellationToken);
+		return result switch
+		{
+			IUpdatePracticeReminderCommand.Outcome.Success => this.NoContent(),
+			IUpdatePracticeReminderCommand.Outcome.NotFound => this.NotFound(),
+			IUpdatePracticeReminderCommand.Outcome.InvalidReminder => this.BadRequest("Invalid practice reminder."),
+			_ => throw new InvalidOperationException("Unknown practice reminder outcome."),
 		};
 	}
 
@@ -264,6 +288,14 @@ public sealed record UpdatePracticeResponseRequest
 	public PracticeResponse? Response { get; init; }
 }
 
+/// <summary>Reminder lead time and delivery channels, or null lead time to disable reminders.</summary>
+public sealed record UpdatePracticeReminderRequest
+{
+	public int? ReminderMinutes { get; init; }
+	public bool RemindByEmail { get; init; }
+	public bool RemindInApp { get; init; }
+}
+
 /// <summary>An existing Hub user's email address.</summary>
 public sealed record InvitePracticeGuestRequest
 {
@@ -296,9 +328,13 @@ public sealed record PracticeViewModel(
 	[property: Required] string TimeZone,
 	[property: Required] bool IsGuest,
 	[property: Required] bool IsManager,
-	PracticeResponse? Response)
+	PracticeResponse? Response,
+	int? ReminderMinutes,
+	[property: Required] bool RemindByEmail,
+	[property: Required] bool RemindInApp)
 {
 	public static PracticeViewModel FromPractice(ITeamPracticeContextProvider.Practice practice) =>
 		new(practice.Id, practice.TeamId, practice.TeamName, practice.Name, practice.Description,
-			practice.Location, practice.StartsAt, practice.EndsAt, practice.TimeZone, practice.IsGuest, practice.IsManager, practice.Response);
+			practice.Location, practice.StartsAt, practice.EndsAt, practice.TimeZone, practice.IsGuest, practice.IsManager,
+			practice.Response, practice.ReminderMinutes, practice.RemindByEmail, practice.RemindInApp);
 }

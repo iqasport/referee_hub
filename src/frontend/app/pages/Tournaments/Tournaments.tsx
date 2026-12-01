@@ -12,9 +12,8 @@ import { CalendarSkeleton } from "./components/TournamentSkeletons";
 import { useFilteredTournaments } from "./hooks/useFilteredTournaments";
 import { convertToDisplayFormat, HIDE_OLD_EVENTS_AFTER_DAYS, useTournamentSections } from "./utils/tournamentUtils";
 import { useTournamentsData } from "./hooks/useTournamentsData";
+import { useScopedManagedTeamsQuery, useScopedPracticesQuery } from "./hooks/useScopedPracticeQueries";
 import { useCurrentUser } from "../../CurrentUserContext";
-import { useGetManagedTeamsQuery } from "../../store/serviceApi";
-import { useGetPracticesQuery } from "../../store/teamPracticesApi";
 
 const DEFAULT_PAGE_SIZE = 20;
 
@@ -28,15 +27,18 @@ const Tournament = () => {
   const viewMode: "list" | "calendar" = viewParam === "calendar" ? "calendar" : "list";
   const modalRef = useRef<AddTournamentModalRef>(null);
   const [practiceModalOpen, setPracticeModalOpen] = useState(false);
-  const { isLoading: isCurrentUserLoading, isError: isCurrentUserError } = useCurrentUser();
+  const { currentUser, isLoading: isCurrentUserLoading, isRefreshing: isCurrentUserRefreshing, isError: isCurrentUserError } = useCurrentUser();
 
   const { isAnonymous, isLoading, isError, allTournaments, paginatedTournaments, publicTournamentsFromApi } =
     useTournamentsData(searchTerm, currentPage, DEFAULT_PAGE_SIZE);
-  const skipPrivateQueries = isAnonymous || isCurrentUserLoading || isCurrentUserError;
-  const { currentData: practices, isLoading: isLoadingPractices, isError: isPracticeError } =
-    useGetPracticesQuery(undefined, { skip: skipPrivateQueries });
-  const { currentData: managedTeams, isError: isManagedTeamsError } =
-    useGetManagedTeamsQuery(undefined, { skip: skipPrivateQueries });
+  const skipPrivateQueries = isAnonymous || isCurrentUserLoading || isCurrentUserRefreshing || isCurrentUserError || !currentUser?.userId;
+  const cacheScope = JSON.stringify([currentUser?.userId || "", searchParams.get("impersonate") || ""]);
+  const { currentData: practiceData, isFetching: isLoadingPractices, isError: isPracticeError } =
+    useScopedPracticesQuery({ cacheScope }, { skip: skipPrivateQueries, refetchOnMountOrArgChange: true });
+  const { currentData: managedTeamData, isFetching: isLoadingTeams, isError: isManagedTeamsError } =
+    useScopedManagedTeamsQuery({ cacheScope }, { skip: skipPrivateQueries, refetchOnMountOrArgChange: true });
+  const practices = isLoadingPractices ? undefined : practiceData;
+  const managedTeams = isLoadingTeams ? undefined : managedTeamData;
 
   const { filteredAllTournaments, filteredPaginatedTournaments } = useFilteredTournaments(
     isAnonymous,
@@ -198,7 +200,7 @@ const Tournament = () => {
         <TournamentCalendar tournaments={calendarTournaments} practices={calendarPractices} />
       ) : (
         <>
-          <PracticeList practices={filteredPractices} />
+          <PracticeList practices={filteredPractices} cacheScope={cacheScope} />
           <TournamentList
             isLoading={isLoading}
             isError={isError}

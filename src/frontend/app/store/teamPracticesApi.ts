@@ -25,6 +25,17 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["Practice"],
       }),
+      updatePracticeReminder: build.mutation<
+        UpdatePracticeReminderApiResponse,
+        UpdatePracticeReminderApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/v2/practices/${queryArg.practiceId}/reminder`,
+          method: "PUT",
+          body: queryArg.updatePracticeReminderRequest,
+        }),
+        invalidatesTags: ["Practice"],
+      }),
       invitePracticeGuest: build.mutation<
         InvitePracticeGuestApiResponse,
         InvitePracticeGuestApiArg
@@ -84,6 +95,11 @@ export type UpdatePracticeResponseApiArg = {
   practiceId: string;
   updatePracticeResponseRequest: UpdatePracticeResponseRequest;
 };
+export type UpdatePracticeReminderApiResponse = /** status 204 No Content */ void;
+export type UpdatePracticeReminderApiArg = {
+  practiceId: string;
+  updatePracticeReminderRequest: UpdatePracticeReminderRequest;
+};
 export type InvitePracticeGuestApiResponse = /** status 204 No Content */ void;
 export type InvitePracticeGuestApiArg = {
   teamId: string;
@@ -127,6 +143,9 @@ export type PracticeViewModel = {
   isGuest: boolean;
   isManager: boolean;
   response?: PracticeResponse;
+  reminderMinutes?: number | null;
+  remindByEmail: boolean;
+  remindInApp: boolean;
 };
 export type ProblemDetails = {
   type?: string | null;
@@ -138,6 +157,11 @@ export type ProblemDetails = {
 };
 export type UpdatePracticeResponseRequest = {
   response: PracticeResponse;
+};
+export type UpdatePracticeReminderRequest = {
+  reminderMinutes?: number | null;
+  remindByEmail?: boolean;
+  remindInApp?: boolean;
 };
 export type InvitePracticeGuestRequest = {
   email: string;
@@ -173,6 +197,7 @@ export const {
   useGetPracticesQuery,
   useGetPracticeQuery,
   useUpdatePracticeResponseMutation,
+  useUpdatePracticeReminderMutation,
   useInvitePracticeGuestMutation,
   useGetPracticeAttendanceQuery,
   useCancelPracticeMutation,

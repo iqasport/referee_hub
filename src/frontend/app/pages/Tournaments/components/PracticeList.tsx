@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { DateTime } from "luxon";
 import EditPracticeModal from "./EditPracticeModal";
+import PracticeReminderForm from "./PracticeReminderForm";
 import {
   PracticeResponse,
   PracticeViewModel,
@@ -12,11 +13,13 @@ import {
 
 interface PracticeListProps {
   practices: PracticeViewModel[];
+  cacheScope: string;
 }
 
-const PracticeAttendance: React.FC<{ practice: PracticeViewModel }> = ({ practice }) => {
+const PracticeAttendance: React.FC<{ practice: PracticeViewModel; cacheScope: string }> = ({ practice, cacheScope }) => {
+  const args = { teamId: practice.teamId, practiceId: practice.id, cacheScope };
   const { currentData, isFetching, isError } = useGetPracticeAttendanceQuery(
-    { teamId: practice.teamId, practiceId: practice.id },
+    args,
     { refetchOnMountOrArgChange: true }
   );
   if (isFetching) return <div role="status">Loading attendance...</div>;
@@ -35,7 +38,7 @@ const PracticeAttendance: React.FC<{ practice: PracticeViewModel }> = ({ practic
   );
 };
 
-const PracticeItem: React.FC<{ practice: PracticeViewModel }> = ({ practice }) => {
+const PracticeItem: React.FC<{ practice: PracticeViewModel; cacheScope: string }> = ({ practice, cacheScope }) => {
   const [updateResponse, { isLoading: isResponding }] = useUpdatePracticeResponseMutation();
   const [inviteGuest, { isLoading: isInviting }] = useInvitePracticeGuestMutation();
   const [cancelPractice, { isLoading: isCancelling }] = useCancelPracticeMutation();
@@ -44,6 +47,7 @@ const PracticeItem: React.FC<{ practice: PracticeViewModel }> = ({ practice }) =
   const [inviteStatus, setInviteStatus] = useState<"success" | "error" | null>(null);
   const [showAttendance, setShowAttendance] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [showReminder, setShowReminder] = useState(false);
   const [cancelError, setCancelError] = useState(false);
   const start = DateTime.fromISO(practice.startsAt, { setZone: true }).setZone(practice.timeZone);
   const end = DateTime.fromISO(practice.endsAt, { setZone: true }).setZone(practice.timeZone);
@@ -107,6 +111,10 @@ const PracticeItem: React.FC<{ practice: PracticeViewModel }> = ({ practice }) =
         ))}
       </div>
       {responseError && <div role="alert">Could not save your response. Please try again.</div>}
+      <button type="button" aria-expanded={showReminder} onClick={() => setShowReminder(!showReminder)}>
+        {showReminder ? "Hide reminder" : "Set reminder"}
+      </button>
+      {showReminder && <PracticeReminderForm practice={practice} />}
       {practice.isManager && (
         <>
           <button type="button" onClick={() => setEditing(true)}>Edit practice</button>
@@ -114,7 +122,7 @@ const PracticeItem: React.FC<{ practice: PracticeViewModel }> = ({ practice }) =
           <button type="button" aria-expanded={showAttendance} onClick={() => setShowAttendance(!showAttendance)}>
             {showAttendance ? "Hide attendance" : "Show attendance"}
           </button>
-          {showAttendance && <PracticeAttendance practice={practice} />}
+          {showAttendance && <PracticeAttendance practice={practice} cacheScope={cacheScope} />}
           <div>
             <button type="button" disabled={isCancelling} onClick={() => cancel(false)}>Cancel this practice</button>
             <button type="button" disabled={isCancelling} onClick={() => cancel(true)}>Cancel this and later practices</button>
@@ -135,13 +143,13 @@ const PracticeItem: React.FC<{ practice: PracticeViewModel }> = ({ practice }) =
   );
 };
 
-const PracticeList: React.FC<PracticeListProps> = ({ practices }) => {
+const PracticeList: React.FC<PracticeListProps> = ({ practices, cacheScope }) => {
   if (practices.length === 0) return null;
 
   return (
     <section className="practice-list" aria-label="Practices">
       <h2>Practices</h2>
-      {practices.map((practice) => <PracticeItem key={practice.id} practice={practice} />)}
+      {practices.map((practice) => <PracticeItem key={`${cacheScope}-${practice.id}`} practice={practice} cacheScope={cacheScope} />)}
     </section>
   );
 };

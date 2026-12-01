@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using ManagementHub.Models.Abstraction.Commands;
 using ManagementHub.Models.Data;
+using ManagementHub.Models.Domain.Notification;
 using ManagementHub.Processing.Domain.Practices;
 using ManagementHub.Storage.Database.Transactions;
 using ManagementHub.Storage.Extensions;
@@ -83,9 +84,16 @@ public sealed class UpdateTeamPracticeCommand : IUpdateTeamPracticeCommand
 			}
 
 			var now = DateTime.UtcNow;
+			var rescheduledIds = new List<long>();
+			var rescheduledUniqueIds = new List<string>();
 			for (var index = 0; index < practices.Count; index++)
 			{
 				var practice = practices[index];
+				if (practice.StartsAt != starts[index].UtcDateTime || practice.TimeZone != request.TimeZone.Id)
+				{
+					rescheduledIds.Add(practice.Id);
+					rescheduledUniqueIds.Add(practice.UniqueId);
+				}
 				practice.Name = request.Name.Trim();
 				practice.Description = request.Description;
 				practice.Location = request.Location;
@@ -93,6 +101,22 @@ public sealed class UpdateTeamPracticeCommand : IUpdateTeamPracticeCommand
 				practice.EndsAt = starts[index].Add(request.Duration).UtcDateTime;
 				practice.TimeZone = request.TimeZone.Id;
 				practice.UpdatedAt = now;
+			}
+			if (rescheduledIds.Count > 0)
+			{
+				var attendance = await this.dbContext.TeamPracticeAttendance
+					.Where(item => rescheduledIds.Contains(item.PracticeId)).ToListAsync(cancellationToken);
+				foreach (var item in attendance)
+				{
+					item.EmailReminderSentAt = null;
+					item.InAppReminderSentAt = null;
+				}
+				var notifications = await this.dbContext.Notifications
+					.Where(notification => notification.Type == NotificationType.PracticeReminder &&
+						notification.RelatedEntityType == "Practice" && notification.RelatedEntityId != null &&
+						rescheduledUniqueIds.Contains(notification.RelatedEntityId) && notification.ArchivedAt == null)
+					.ToListAsync(cancellationToken);
+				foreach (var notification in notifications) notification.ArchivedAt = now;
 			}
 			await this.dbContext.SaveChangesAsync(cancellationToken);
 			await transaction.CommitAsync(cancellationToken);

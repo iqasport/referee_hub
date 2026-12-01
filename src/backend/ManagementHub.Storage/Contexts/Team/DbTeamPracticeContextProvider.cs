@@ -47,6 +47,12 @@ public sealed class DbTeamPracticeContextProvider : ITeamPracticeContextProvider
 				IsMember = memberTeams.Contains(practice.Series.TeamId),
 				Response = practice.Attendance.Where(attendance => userIds.Contains(attendance.UserId))
 					.Select(attendance => attendance.Response).FirstOrDefault(),
+				ReminderMinutes = practice.Attendance.Where(attendance => userIds.Contains(attendance.UserId))
+					.Select(attendance => attendance.ReminderMinutes).FirstOrDefault(),
+				RemindByEmail = practice.Attendance.Where(attendance => userIds.Contains(attendance.UserId))
+					.Select(attendance => attendance.RemindByEmail).FirstOrDefault(),
+				RemindInApp = practice.Attendance.Where(attendance => userIds.Contains(attendance.UserId))
+					.Select(attendance => attendance.RemindInApp).FirstOrDefault(),
 			}).ToListAsync(cancellationToken);
 
 		return practices.Select(practice => new ITeamPracticeContextProvider.Practice(
@@ -61,7 +67,10 @@ public sealed class DbTeamPracticeContextProvider : ITeamPracticeContextProvider
 			practice.TimeZone,
 			!practice.IsManager && !practice.IsMember,
 			practice.IsManager,
-			practice.Response)).ToArray();
+			practice.Response,
+			practice.ReminderMinutes,
+			practice.RemindByEmail,
+			practice.RemindInApp)).ToArray();
 	}
 
 	public async Task<IReadOnlyList<ITeamPracticeContextProvider.Attendee>?> GetAttendanceAsync(

@@ -31,4 +31,6 @@ public enum NotificationType
 	NgbApprovalNeeded,
 	[EnumMember(Value = nameof(RosterRegistration))]
 	RosterRegistration,
+	[EnumMember(Value = nameof(PracticeReminder))]
+	PracticeReminder,
 }

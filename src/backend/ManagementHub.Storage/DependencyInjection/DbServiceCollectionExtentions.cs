@@ -139,6 +139,8 @@ public static class DbServiceCollectionExtentions
 		services.AddScoped<IInvitePracticeGuestCommand, InvitePracticeGuestCommand>();
 		services.AddScoped<ICancelTeamPracticeCommand, CancelTeamPracticeCommand>();
 		services.AddScoped<IUpdateTeamPracticeCommand, UpdateTeamPracticeCommand>();
+		services.AddScoped<IUpdatePracticeReminderCommand, UpdatePracticeReminderCommand>();
+		services.AddScoped<IProcessPracticeRemindersCommand, ProcessPracticeRemindersCommand>();
 		services.AddScoped<ICreateTeamInviteRequestCommand, CreateTeamInviteRequestCommand>();
 		services.AddScoped<IReviewNgbTransferCommand, ReviewNgbTransferCommand>();
 

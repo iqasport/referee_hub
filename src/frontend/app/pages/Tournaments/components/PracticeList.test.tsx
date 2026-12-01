@@ -24,6 +24,8 @@ const practice = {
   timeZone: "Europe/Madrid",
   isGuest: false,
   isManager: true,
+  remindByEmail: false,
+  remindInApp: false,
 };
 
 beforeEach(() => {
@@ -36,7 +38,7 @@ beforeEach(() => {
 test("saves a response and invites a guest to the selected occurrence", async () => {
   mockRespond.mockReturnValue({ unwrap: () => Promise.resolve() });
   mockInvite.mockReturnValue({ unwrap: () => Promise.resolve() });
-  render(<PracticeList practices={[practice]} />);
+  render(<PracticeList practices={[practice]} cacheScope="user-a" />);
 
   fireEvent.click(screen.getByRole("button", { name: "Maybe" }));
   expect(mockRespond).toHaveBeenCalledWith({
@@ -52,7 +54,7 @@ test("saves a response and invites a guest to the selected occurrence", async ()
 
 test("reports failures and hides invitations from non-managers", async () => {
   mockRespond.mockReturnValue({ unwrap: () => Promise.reject(new Error("failed")) });
-  render(<PracticeList practices={[{ ...practice, isManager: false, isGuest: true }]} />);
+  render(<PracticeList practices={[{ ...practice, isManager: false, isGuest: true }]} cacheScope="user-a" />);
 
   expect(screen.queryByLabelText("Invite a guest by email")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Show attendance" })).not.toBeInTheDocument();
@@ -65,7 +67,7 @@ test("reports failures and hides invitations from non-managers", async () => {
 test("asks for confirmation before cancelling the selected and later occurrences", async () => {
   const confirm = jest.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
   mockCancel.mockReturnValue({ unwrap: () => Promise.reject(new Error("failed")) });
-  render(<PracticeList practices={[practice]} />);
+  render(<PracticeList practices={[practice]} cacheScope="user-a" />);
 
   fireEvent.click(screen.getByRole("button", { name: "Cancel this practice" }));
   expect(mockCancel).not.toHaveBeenCalled();
@@ -83,12 +85,12 @@ test("shows current attendee responses only when the manager opens attendance", 
     ],
     isFetching: false, isError: false,
   });
-  render(<PracticeList practices={[practice]} />);
+  render(<PracticeList practices={[practice]} cacheScope="user-a" />);
   expect(mockAttendance).not.toHaveBeenCalled();
 
   fireEvent.click(screen.getByRole("button", { name: "Show attendance" }));
   expect(mockAttendance).toHaveBeenCalledWith(
-    { teamId: "TM_1", practiceId: "PR_1" }, { refetchOnMountOrArgChange: true }
+    { teamId: "TM_1", practiceId: "PR_1", cacheScope: "user-a" }, { refetchOnMountOrArgChange: true }
   );
   expect(screen.getByText("Alex Smith: Yes")).toBeInTheDocument();
   expect(screen.getByText("Sam Lee · Guest: Maybe")).toBeInTheDocument();

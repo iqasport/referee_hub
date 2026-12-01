@@ -142,6 +142,8 @@ public partial class Program
 		services.AddHostedService<EnsureDailyPublicTournamentSnapshot>();
 		services.AddHostedService<CleanupStaleGenderDataJob>();
 		services.AddHostedService<NotificationArchivalJob>();
+		services.AddHostedService<PracticeReminderJob>();
+		services.AddTransient<PracticeReminderJob>();
 
 		services.Configure<GenderDataRetentionSettings>(
 			context.Configuration.GetSection("GenderDataRetention"));
