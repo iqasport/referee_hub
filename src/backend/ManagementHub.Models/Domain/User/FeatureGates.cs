@@ -14,9 +14,4 @@ public class FeatureGates
 	/// Controls whether to show detailed test results on the finish page.
 	/// </summary>
 	public bool ShowTestResultsOnFinish { get; set; }
-
-	/// <summary>
-	/// Controls reporting questions after a test.
-	/// </summary>
-	public bool IsQuestionReportingEnabled { get; set; }
 }

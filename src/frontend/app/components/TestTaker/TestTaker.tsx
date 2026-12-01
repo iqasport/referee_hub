@@ -13,9 +13,6 @@ interface TestTakerProps {
   currentIndex: number;
   onTimeLimitMet: (minutes: number, seconds: number) => void;
   setCurrentTime: (currentTime: { minutes: number; seconds: number }) => void;
-  isQuestionReportingEnabled: boolean;
-  isFlagged: boolean;
-  onToggleFlag: () => void;
 }
 
 const TestTaker = (props: TestTakerProps) => {
@@ -27,9 +24,6 @@ const TestTaker = (props: TestTakerProps) => {
     currentIndex,
     onTimeLimitMet,
     setCurrentTime,
-    isQuestionReportingEnabled,
-    isFlagged,
-    onToggleFlag,
   } = props;
 
   const [selectedAnswer, setSelectedAnswer] = useState<string>();
@@ -74,11 +68,6 @@ const TestTaker = (props: TestTakerProps) => {
       <div className="my-8" dangerouslySetInnerHTML={{ __html: currentQuestion.description }} />
       <div className="w-full h-px border-t border-navy-blue my-8" />
       <div className="w-1/2 my-0 mx-auto">{currentQuestion.answers.map(renderAnswer)}</div>
-      {isQuestionReportingEnabled && (
-        <button type="button" className="button-tab mt-6" aria-pressed={isFlagged} onClick={onToggleFlag}>
-          {isFlagged ? "Remove question flag" : "🚩 Flag Bad Question"}
-        </button>
-      )}
     </div>
   );
 };

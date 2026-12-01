@@ -11,23 +11,6 @@ The feature gates system consists of:
 
 ## Backend Configuration
 
-### Question reporting
-
-`IsQuestionReportingEnabled` defaults to false. When enabled, referees can flag questions
-while taking a test and optionally submit individual reports after the test is submitted.
-Flags and unfinished reports are kept in the current page only; leaving the page discards them.
-
-Before enabling it, configure `QuestionReports` in the service appsettings or environment:
-`FormId` is the published Google Form ID from the `/forms/d/e/<id>/viewform` URL;
-`TestIdEntry`, `QuestionSequenceEntry`, `LanguageEntry`, and `DescriptionEntry` are the
-corresponding `entry.<number>` field names from the form. The form must accept anonymous
-responses, and the fields must accept the test ID, sequence number, language code and free
-text respectively. Missing or invalid settings cause an explicit submission error.
-
-Question reports use the focused generated client `questionReportsApi.ts`; regenerate it
-with `yarn rtk-query-codegen-openapi openapi-question-reports-config.js` while Swagger is
-running, or use `scripts/refresh_swagger.sh` to regenerate both clients.
-
 ### Adding a New Feature Flag
 
 1. Edit `src/backend/ManagementHub.Models/Domain/User/FeatureGates.cs`

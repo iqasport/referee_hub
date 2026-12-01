@@ -40,7 +40,6 @@ public class RefereeTestsController : ControllerBase
 	private readonly IBackgroundJobClient backgroundJob;
 	private readonly INotificationService notificationService;
 	private readonly ManagementHubDbContext dbContext;
-	private readonly IQuestionReportService questionReportService;
 
 	public RefereeTestsController(
 		IUserContextAccessor userContextAccessor,
@@ -52,8 +51,7 @@ public class RefereeTestsController : ControllerBase
 		ISaveSubmittedTestCommand saveSubmittedTestCommand,
 		IBackgroundJobClient backgroundJob,
 		INotificationService notificationService,
-		ManagementHubDbContext dbContext,
-		IQuestionReportService questionReportService)
+		ManagementHubDbContext dbContext)
 	{
 		this.userContextAccessor = userContextAccessor;
 		this.refereeContextAccessor = refereeContextAccessor;
@@ -65,7 +63,6 @@ public class RefereeTestsController : ControllerBase
 		this.backgroundJob = backgroundJob;
 		this.notificationService = notificationService;
 		this.dbContext = dbContext;
-		this.questionReportService = questionReportService;
 	}
 
 	/// <summary>
@@ -297,22 +294,6 @@ public class RefereeTestsController : ControllerBase
 			PassPercentage = testResult.PassPercentage,
 			ScoredPercentage = testResult.Score,
 		};
-	}
-
-	/// <summary>
-	/// Reports an issue with a question from a completed test.
-	/// </summary>
-	[HttpPost("{testId}/question-reports")]
-	[Tags("Referee")]
-	[Authorize(AuthorizationPolicies.RefereePolicy)]
-	public async Task<IActionResult> ReportTestQuestion(
-		[FromRoute] TestIdentifier testId,
-		[FromBody] ReportTestQuestionRequest request,
-		CancellationToken cancellationToken)
-	{
-		var user = await this.userContextAccessor.GetCurrentUserContextAsync();
-		var reported = await this.questionReportService.ReportAsync(user.UserId, testId, request, cancellationToken);
-		return reported ? this.NoContent() : this.NotFound();
 	}
 
 	// FUTURE ENDPOINTS BELOW

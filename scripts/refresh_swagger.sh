@@ -68,7 +68,7 @@ sleep 2
 # Run swagger generation
 echo "Running swagger code generation..."
 cd "$FRONTEND_DIR"
-if yarn swaggergen && yarn rtk-query-codegen-openapi openapi-question-reports-config.js; then
+if yarn swaggergen; then
     echo "Swagger generation completed successfully"
     EXIT_CODE=0
 else
