@@ -848,6 +848,7 @@
 }
 
 .tc-event-more { padding-left: 2px; color: #6b7280; font-size: 0.65rem; }
+.tc-practice-chip { background: #fff; color: #1f2937; border: 1px solid #6b7280; }
 
 .tc-empty-month,
 .tc-event-panel {
@@ -867,6 +868,9 @@
 .tc-event-item { padding: 0.75rem 1rem; border-bottom: 1px solid #f3f4f6; cursor: pointer; }
 .tc-event-item:last-child { border-bottom: 0; }
 .tc-event-item:hover { background: #f0fdf4; }
+.tc-practice-item { background: #f9fafb; border-left: 3px solid #6b7280; }
+.tc-practice-item:hover { background: #f3f4f6; }
+.tc-event-static { cursor: default; }
 .tc-event-name { color: #111827; font-size: 0.875rem; font-weight: 600; }
 .tc-event-meta { margin-top: 2px; color: #6b7280; font-size: 0.75rem; }
 
