@@ -133,6 +133,7 @@ public static class DbServiceCollectionExtentions
 		services.AddScoped<IImportTestQuestions, ImportTestQuestions>();
 		services.AddScoped<IUpdateNgbAdminRoleCommand, UpdateNgbAdminRoleCommand>();
 		services.AddScoped<IUpdateTeamManagerRoleCommand, UpdateTeamManagerRoleCommand>();
+		services.AddScoped<ICreateTeamPracticeSeriesCommand, CreateTeamPracticeSeriesCommand>();
 		services.AddScoped<ICreateTeamInviteRequestCommand, CreateTeamInviteRequestCommand>();
 		services.AddScoped<IReviewNgbTransferCommand, ReviewNgbTransferCommand>();
 
