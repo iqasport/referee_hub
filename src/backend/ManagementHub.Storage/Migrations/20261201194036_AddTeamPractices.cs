@@ -198,7 +198,6 @@ namespace ManagementHub.Storage.Migrations
 
             migrationBuilder.DropTable(
                 name: "team_practice_series");
-
         }
     }
 }
