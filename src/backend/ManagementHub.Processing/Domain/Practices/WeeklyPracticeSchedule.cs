@@ -25,7 +25,7 @@ public static class WeeklyPracticeSchedule
 		if (repeatUntil < firstDate)
 			throw new ArgumentOutOfRangeException(nameof(repeatUntil), "The end date must not precede the first practice.");
 
-		var count = (repeatUntil.DayNumber - firstDate.DayNumber) / 7 + 1;
+		var count = ((repeatUntil.DayNumber - firstDate.DayNumber) / 7) + 1;
 		if (count > MaximumOccurrences)
 			throw new ArgumentOutOfRangeException(nameof(repeatUntil), $"A series may have at most {MaximumOccurrences} practices.");
 
