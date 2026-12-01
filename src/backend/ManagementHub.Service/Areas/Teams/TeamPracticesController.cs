@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Diagnostics.CodeAnalysis;
 using ManagementHub.Models.Abstraction.Commands;
 using ManagementHub.Models.Abstraction.Contexts.Providers;
 using ManagementHub.Models.Domain.General;
@@ -24,6 +25,8 @@ public sealed class TeamPracticesController : ControllerBase
 	private readonly ICreateTeamPracticeSeriesCommand createPractice;
 	private readonly IUpdatePracticeResponseCommand updateResponse;
 	private readonly IInvitePracticeGuestCommand inviteGuest;
+	private readonly ICancelTeamPracticeCommand cancelPractice;
+	private readonly IUpdateTeamPracticeCommand updatePractice;
 	private readonly IUserContextAccessor currentUser;
 
 	public TeamPracticesController(
@@ -31,12 +34,16 @@ public sealed class TeamPracticesController : ControllerBase
 		ICreateTeamPracticeSeriesCommand createPractice,
 		IUpdatePracticeResponseCommand updateResponse,
 		IInvitePracticeGuestCommand inviteGuest,
+		ICancelTeamPracticeCommand cancelPractice,
+		IUpdateTeamPracticeCommand updatePractice,
 		IUserContextAccessor currentUser)
 	{
 		this.practices = practices;
 		this.createPractice = createPractice;
 		this.updateResponse = updateResponse;
 		this.inviteGuest = inviteGuest;
+		this.cancelPractice = cancelPractice;
+		this.updatePractice = updatePractice;
 		this.currentUser = currentUser;
 	}
 
@@ -122,6 +129,57 @@ public sealed class TeamPracticesController : ControllerBase
 		return result is null ? this.NotFound() : this.Ok(result.Select(PracticeAttendeeViewModel.FromAttendee).ToArray());
 	}
 
+	/// <summary>Cancel one practice, optionally including later occurrences in the same series.</summary>
+	[HttpDelete("teams/{teamId}/practices/{practiceId}")]
+	[Authorize(AuthorizationPolicies.TeamManagerPolicy)]
+	[Tags("Practice")]
+	[ProducesResponseType(StatusCodes.Status204NoContent)]
+	[ProducesResponseType(StatusCodes.Status403Forbidden)]
+	[ProducesResponseType(StatusCodes.Status404NotFound)]
+	public async Task<IActionResult> CancelPractice(
+		[FromRoute] TeamIdentifier teamId, [FromRoute] PracticeIdentifier practiceId,
+		[FromQuery] bool includeFuture, CancellationToken cancellationToken)
+	{
+		var user = await this.currentUser.GetCurrentUserContextAsync();
+		var result = await this.cancelPractice.ExecuteAsync(teamId, practiceId, user.UserId, includeFuture, cancellationToken);
+		return result switch
+		{
+			ICancelTeamPracticeCommand.Outcome.Success => this.NoContent(),
+			ICancelTeamPracticeCommand.Outcome.Forbidden => this.Forbid(),
+			ICancelTeamPracticeCommand.Outcome.NotFound => this.NotFound(),
+			_ => throw new InvalidOperationException("Unknown practice cancellation outcome."),
+		};
+	}
+
+	/// <summary>Update one practice, optionally including later occurrences in the same series.</summary>
+	[HttpPut("teams/{teamId}/practices/{practiceId}")]
+	[Authorize(AuthorizationPolicies.TeamManagerPolicy)]
+	[Tags("Practice")]
+	[ProducesResponseType(StatusCodes.Status204NoContent)]
+	[ProducesResponseType(StatusCodes.Status400BadRequest)]
+	[ProducesResponseType(StatusCodes.Status403Forbidden)]
+	[ProducesResponseType(StatusCodes.Status404NotFound)]
+	public async Task<IActionResult> UpdatePractice(
+		[FromRoute] TeamIdentifier teamId, [FromRoute] PracticeIdentifier practiceId,
+		[FromBody] UpdateTeamPracticeRequest request, CancellationToken cancellationToken)
+	{
+		if (!TryGetPracticeTimeZone(request.TimeZone, out var zone))
+			return this.BadRequest("Unknown or unavailable time zone.");
+		var user = await this.currentUser.GetCurrentUserContextAsync();
+		var result = await this.updatePractice.ExecuteAsync(new IUpdateTeamPracticeCommand.Request(
+			teamId, practiceId, user.UserId, request.Name, request.Description, request.Location,
+			request.Date!.Value.ToDateTime(request.Time!.Value), zone,
+			TimeSpan.FromMinutes(request.DurationMinutes!.Value), request.IncludeFuture), cancellationToken);
+		return result switch
+		{
+			IUpdateTeamPracticeCommand.Outcome.Success => this.NoContent(),
+			IUpdateTeamPracticeCommand.Outcome.Forbidden => this.Forbid(),
+			IUpdateTeamPracticeCommand.Outcome.NotFound => this.NotFound(),
+			IUpdateTeamPracticeCommand.Outcome.InvalidSchedule => this.BadRequest("Invalid practice schedule."),
+			_ => throw new InvalidOperationException("Unknown practice update outcome."),
+		};
+	}
+
 	/// <summary>Schedule a single practice or weekly series for a managed team.</summary>
 	[HttpPost("teams/{teamId}/practices")]
 	[Authorize(AuthorizationPolicies.TeamManagerPolicy)]
@@ -132,11 +190,8 @@ public sealed class TeamPracticesController : ControllerBase
 	public async Task<ActionResult<IReadOnlyList<PracticeIdentifier>>> CreatePractices(
 		[FromRoute] TeamIdentifier teamId, [FromBody] CreateTeamPracticeRequest request, CancellationToken cancellationToken)
 	{
-		if (!TimeZoneInfo.TryFindSystemTimeZoneById(request.TimeZone, out var zone))
-			return this.BadRequest("Unknown time zone.");
-		if (TimeZoneInfo.TryConvertWindowsIdToIanaId(zone.Id, out var ianaId) &&
-			!TimeZoneInfo.TryFindSystemTimeZoneById(ianaId, out zone))
-			return this.BadRequest("The time zone is unavailable.");
+		if (!TryGetPracticeTimeZone(request.TimeZone, out var zone))
+			return this.BadRequest("Unknown or unavailable time zone.");
 
 		var user = await this.currentUser.GetCurrentUserContextAsync();
 		var result = await this.createPractice.ExecuteAsync(new ICreateTeamPracticeSeriesCommand.Request(
@@ -154,6 +209,13 @@ public sealed class TeamPracticesController : ControllerBase
 			ICreateTeamPracticeSeriesCommand.Outcome.InvalidSchedule => this.BadRequest("Invalid practice schedule."),
 			_ => throw new InvalidOperationException("Unknown practice scheduling outcome."),
 		};
+	}
+
+	private static bool TryGetPracticeTimeZone(string id, [NotNullWhen(true)] out TimeZoneInfo? zone)
+	{
+		if (!TimeZoneInfo.TryFindSystemTimeZoneById(id, out zone)) return false;
+		return !TimeZoneInfo.TryConvertWindowsIdToIanaId(zone.Id, out var ianaId) ||
+			TimeZoneInfo.TryFindSystemTimeZoneById(ianaId, out zone);
 	}
 }
 
@@ -174,6 +236,25 @@ public sealed record CreateTeamPracticeRequest
 	[Required, MaxLength(100)]
 	public required string TimeZone { get; init; }
 	public DateOnly? RepeatUntil { get; init; }
+}
+
+/// <summary>Updated practice details and whether to apply them to later occurrences.</summary>
+public sealed record UpdateTeamPracticeRequest
+{
+	[Required, MaxLength(200)]
+	public required string Name { get; init; }
+	public string? Description { get; init; }
+	[MaxLength(500)]
+	public string? Location { get; init; }
+	[Required]
+	public DateOnly? Date { get; init; }
+	[Required]
+	public TimeOnly? Time { get; init; }
+	[Required, Range(1, int.MaxValue)]
+	public int? DurationMinutes { get; init; }
+	[Required, MaxLength(100)]
+	public required string TimeZone { get; init; }
+	public bool IncludeFuture { get; init; }
 }
 
 /// <summary>The current user's response to a practice.</summary>

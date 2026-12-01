@@ -5,11 +5,13 @@ import PracticeList from "./PracticeList";
 const mockRespond = jest.fn();
 const mockInvite = jest.fn();
 const mockAttendance = jest.fn();
+const mockCancel = jest.fn();
 
 jest.mock("../../../store/teamPracticesApi", () => ({
   useUpdatePracticeResponseMutation: () => [mockRespond, { isLoading: false }],
   useInvitePracticeGuestMutation: () => [mockInvite, { isLoading: false }],
   useGetPracticeAttendanceQuery: (...args: unknown[]) => mockAttendance(...args),
+  useCancelPracticeMutation: () => [mockCancel, { isLoading: false }],
 }));
 
 const practice = {
@@ -28,6 +30,7 @@ beforeEach(() => {
   mockRespond.mockReset();
   mockInvite.mockReset();
   mockAttendance.mockReset();
+  mockCancel.mockReset();
 });
 
 test("saves a response and invites a guest to the selected occurrence", async () => {
@@ -53,8 +56,23 @@ test("reports failures and hides invitations from non-managers", async () => {
 
   expect(screen.queryByLabelText("Invite a guest by email")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Show attendance" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Cancel this practice" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Edit practice" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "No" }));
   await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Could not save your response"));
+});
+
+test("asks for confirmation before cancelling the selected and later occurrences", async () => {
+  const confirm = jest.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+  mockCancel.mockReturnValue({ unwrap: () => Promise.reject(new Error("failed")) });
+  render(<PracticeList practices={[practice]} />);
+
+  fireEvent.click(screen.getByRole("button", { name: "Cancel this practice" }));
+  expect(mockCancel).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel this and later practices" }));
+  expect(mockCancel).toHaveBeenCalledWith({ teamId: "TM_1", practiceId: "PR_1", includeFuture: true });
+  expect(await screen.findByRole("alert")).toHaveTextContent("Could not cancel practice");
+  confirm.mockRestore();
 });
 
 test("shows current attendee responses only when the manager opens attendance", () => {

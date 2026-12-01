@@ -45,6 +45,22 @@ const injectedRtkApi = api
         }),
         providesTags: ["Practice"],
       }),
+      cancelPractice: build.mutation<CancelPracticeApiResponse, CancelPracticeApiArg>({
+        query: (queryArg) => ({
+          url: `/api/v2/teams/${queryArg.teamId}/practices/${queryArg.practiceId}`,
+          method: "DELETE",
+          params: { includeFuture: queryArg.includeFuture },
+        }),
+        invalidatesTags: ["Practice"],
+      }),
+      updatePractice: build.mutation<UpdatePracticeApiResponse, UpdatePracticeApiArg>({
+        query: (queryArg) => ({
+          url: `/api/v2/teams/${queryArg.teamId}/practices/${queryArg.practiceId}`,
+          method: "PUT",
+          body: queryArg.updateTeamPracticeRequest,
+        }),
+        invalidatesTags: ["Practice"],
+      }),
       createPractices: build.mutation<CreatePracticesApiResponse, CreatePracticesApiArg>({
         query: (queryArg) => ({
           url: `/api/v2/teams/${queryArg.teamId}/practices`,
@@ -79,6 +95,18 @@ export type GetPracticeAttendanceApiResponse =
 export type GetPracticeAttendanceApiArg = {
   teamId: string;
   practiceId: string;
+};
+export type CancelPracticeApiResponse = /** status 204 No Content */ void;
+export type CancelPracticeApiArg = {
+  teamId: string;
+  practiceId: string;
+  includeFuture?: boolean;
+};
+export type UpdatePracticeApiResponse = /** status 204 No Content */ void;
+export type UpdatePracticeApiArg = {
+  teamId: string;
+  practiceId: string;
+  updateTeamPracticeRequest: UpdateTeamPracticeRequest;
 };
 export type CreatePracticesApiResponse = /** status 201 Created */ string[];
 export type CreatePracticesApiArg = {
@@ -121,6 +149,16 @@ export type PracticeAttendeeViewModel = {
   isGuest: boolean;
   response?: PracticeResponse;
 };
+export type UpdateTeamPracticeRequest = {
+  name: string;
+  description?: string | null;
+  location?: string | null;
+  date: string;
+  time: string;
+  durationMinutes: number;
+  timeZone: string;
+  includeFuture?: boolean;
+};
 export type CreateTeamPracticeRequest = {
   name: string;
   description?: string | null;
@@ -137,5 +175,7 @@ export const {
   useUpdatePracticeResponseMutation,
   useInvitePracticeGuestMutation,
   useGetPracticeAttendanceQuery,
+  useCancelPracticeMutation,
+  useUpdatePracticeMutation,
   useCreatePracticesMutation,
 } = injectedRtkApi;

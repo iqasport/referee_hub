@@ -13,6 +13,7 @@ jest.mock("../../store/teamPracticesApi", () => ({
   useGetPracticesQuery: (...args: unknown[]) => mockPractices(...args),
   useUpdatePracticeResponseMutation: () => [jest.fn(), { isLoading: false }],
   useInvitePracticeGuestMutation: () => [jest.fn(), { isLoading: false }],
+  useCancelPracticeMutation: () => [jest.fn(), { isLoading: false }],
 }));
 jest.mock("../../store/serviceApi", () => ({
   ...jest.requireActual("../../store/serviceApi"),

@@ -1,8 +1,10 @@
 import React, { useState } from "react";
 import { DateTime } from "luxon";
+import EditPracticeModal from "./EditPracticeModal";
 import {
   PracticeResponse,
   PracticeViewModel,
+  useCancelPracticeMutation,
   useGetPracticeAttendanceQuery,
   useInvitePracticeGuestMutation,
   useUpdatePracticeResponseMutation,
@@ -36,10 +38,13 @@ const PracticeAttendance: React.FC<{ practice: PracticeViewModel }> = ({ practic
 const PracticeItem: React.FC<{ practice: PracticeViewModel }> = ({ practice }) => {
   const [updateResponse, { isLoading: isResponding }] = useUpdatePracticeResponseMutation();
   const [inviteGuest, { isLoading: isInviting }] = useInvitePracticeGuestMutation();
+  const [cancelPractice, { isLoading: isCancelling }] = useCancelPracticeMutation();
   const [email, setEmail] = useState("");
   const [responseError, setResponseError] = useState(false);
   const [inviteStatus, setInviteStatus] = useState<"success" | "error" | null>(null);
   const [showAttendance, setShowAttendance] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [cancelError, setCancelError] = useState(false);
   const start = DateTime.fromISO(practice.startsAt, { setZone: true }).setZone(practice.timeZone);
   const end = DateTime.fromISO(practice.endsAt, { setZone: true }).setZone(practice.timeZone);
 
@@ -68,6 +73,19 @@ const PracticeItem: React.FC<{ practice: PracticeViewModel }> = ({ practice }) =
     }
   };
 
+  const cancel = async (includeFuture: boolean) => {
+    const message = includeFuture
+      ? "Cancel this practice and all later practices in this series?"
+      : "Cancel this practice?";
+    if (!window.confirm(message)) return;
+    setCancelError(false);
+    try {
+      await cancelPractice({ teamId: practice.teamId, practiceId: practice.id, includeFuture }).unwrap();
+    } catch {
+      setCancelError(true);
+    }
+  };
+
   return (
     <article className="practice-list-item">
       <div className="practice-list-label">Practice{practice.isGuest && " · Guest"}</div>
@@ -91,10 +109,17 @@ const PracticeItem: React.FC<{ practice: PracticeViewModel }> = ({ practice }) =
       {responseError && <div role="alert">Could not save your response. Please try again.</div>}
       {practice.isManager && (
         <>
+          <button type="button" onClick={() => setEditing(true)}>Edit practice</button>
+          {editing && <EditPracticeModal practice={practice} onClose={() => setEditing(false)} />}
           <button type="button" aria-expanded={showAttendance} onClick={() => setShowAttendance(!showAttendance)}>
             {showAttendance ? "Hide attendance" : "Show attendance"}
           </button>
           {showAttendance && <PracticeAttendance practice={practice} />}
+          <div>
+            <button type="button" disabled={isCancelling} onClick={() => cancel(false)}>Cancel this practice</button>
+            <button type="button" disabled={isCancelling} onClick={() => cancel(true)}>Cancel this and later practices</button>
+            {cancelError && <div role="alert">Could not cancel practice. Please try again.</div>}
+          </div>
           <form onSubmit={invite}>
             <label>
               Invite a guest by email
