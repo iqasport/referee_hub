@@ -66,9 +66,10 @@ public static class DbServiceCollectionExtentions
 		if (inMemoryStorage)
 		{
 			// NOTE: this storage is deleted when application shuts down.
+			var connectionString = $"Data Source=managementhub-{Guid.NewGuid():N};Mode=Memory;Cache=Shared;Pooling=False";
 			services.AddDbContext<ManagementHubDbContext>((options) =>
 			{
-				options.UseSqlite("DataSource=:memory:");
+				options.UseSqlite(connectionString);
 				options.EnableSensitiveDataLogging();
 				options.EnableDetailedErrors();
 			});
