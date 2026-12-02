@@ -34,6 +34,9 @@ const practice = {
   isManager: false,
   remindByEmail: false,
   remindInApp: false,
+  goingCount: 0,
+  maybeCount: 0,
+  notGoingCount: 0,
 };
 
 describe("Events practices", () => {

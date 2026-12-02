@@ -30,16 +30,34 @@ const PracticeAttendance: React.FC<{ practice: PracticeViewModel; cacheScope: st
   if (isFetching) return <div role="status">Loading attendance...</div>;
   if (isError) return <div role="alert">Could not load attendance.</div>;
   if (!currentData) return null;
+  if (currentData.length === 0) return <p>No participants yet.</p>;
 
+  const groups: { response: PracticeResponse | null; label: string }[] = [
+    { response: "Yes", label: "Yes" },
+    { response: "Maybe", label: "Maybe" },
+    { response: "No", label: "No" },
+    { response: null, label: "Not answered" },
+  ];
   return (
-    <ul aria-label={`Attendance for ${practice.name}`}>
-      {currentData.map((attendee) => (
-        <li key={attendee.userId}>
-          {[attendee.firstName, attendee.lastName].filter(Boolean).join(" ") || "Unnamed attendee"}
-          {attendee.isGuest && " · Guest"}: {attendee.response || "Not answered"}
-        </li>
-      ))}
-    </ul>
+    <div className="practice-attendance-groups">
+      {groups.map(({ response, label }) => {
+        const attendees = currentData.filter((attendee) => (attendee.response ?? null) === response);
+        if (attendees.length === 0) return null;
+        return (
+          <section key={label} aria-label={label}>
+            <h4>{label} ({attendees.length})</h4>
+            <ul aria-label={`${label} for ${practice.name}`}>
+              {attendees.map((attendee) => (
+                <li key={attendee.userId}>
+                  {[attendee.firstName, attendee.lastName].filter(Boolean).join(" ") || "Unnamed attendee"}
+                  {attendee.isGuest && <span className="practice-list-label">Guest</span>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
   );
 };
 
@@ -145,6 +163,29 @@ const PracticeItem: React.FC<{ practice: PracticeViewModel; cacheScope: string }
           <FontAwesomeIcon icon={faMapMarkerAlt} aria-hidden="true" /> {practice.location}
         </p>
       )}
+      <div className="practice-attendance-summary" aria-label={`Attendance summary for ${practice.name}`}>
+        <span className="practice-attendance-going">{practice.goingCount} going</span>
+        <span>{practice.maybeCount} maybe</span>
+        <span>{practice.notGoingCount} not going</span>
+      </div>
+      {!practice.isGuest && (
+        <button
+          className="practice-action practice-attendance-toggle"
+          type="button"
+          aria-expanded={showAttendance}
+          aria-controls={`practice-attendance-${practice.id}`}
+          onClick={() => setShowAttendance(!showAttendance)}
+        >
+          {showAttendance ? "Hide attendance details" : "Attendance details"}
+          {" "}<FontAwesomeIcon icon={faChevronDown} aria-hidden="true" />
+        </button>
+      )}
+      {!practice.isGuest && showAttendance && (
+        <div id={`practice-attendance-${practice.id}`} className="practice-item-panel practice-attendance-panel">
+          <h4>Who is attending?</h4>
+          <PracticeAttendance practice={practice} cacheScope={cacheScope} />
+        </div>
+      )}
       <div className="practice-item-actions">
         <div className="practice-response" role="group" aria-label={`Response to ${practice.name}`}>
           <span>
@@ -159,6 +200,7 @@ const PracticeItem: React.FC<{ practice: PracticeViewModel; cacheScope: string }
                 type="button"
                 disabled={isResponding}
                 aria-pressed={practice.response === response}
+                data-response={response}
                 onClick={() => respond(response)}
               >
                 {response}
@@ -208,16 +250,7 @@ const PracticeItem: React.FC<{ practice: PracticeViewModel; cacheScope: string }
               Edit practice
             </button>
             {editing && <EditPracticeModal practice={practice} onClose={() => setEditing(false)} />}
-            <button
-              className="practice-action"
-              type="button"
-              aria-expanded={showAttendance}
-              onClick={() => setShowAttendance(!showAttendance)}
-            >
-              {showAttendance ? "Hide attendance" : "Show attendance"}
-            </button>
           </div>
-          {showAttendance && <PracticeAttendance practice={practice} cacheScope={cacheScope} />}
           <PracticeInviteLink practice={practice} />
           <form className="practice-guest-form" onSubmit={invite}>
             <label>

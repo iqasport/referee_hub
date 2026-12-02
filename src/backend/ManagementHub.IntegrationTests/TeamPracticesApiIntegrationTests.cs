@@ -324,6 +324,59 @@ public class TeamPracticesApiIntegrationTests
 		Assert.Equal(HttpStatusCode.OK, (await player.GetAsync($"/api/v2/practices/{otherId}")).StatusCode);
 	}
 
+	[Theory]
+	[InlineData(false, false, 1)]
+	[InlineData(true, false, 2)]
+	[InlineData(false, true, 3)]
+	public async Task UpdatePractice_ScopesChangesAroundSelectedOccurrence(bool includeFuture, bool includeAll, int expectedCount)
+	{
+		using var factory = new PracticeWebApplicationFactory();
+		using var manager = factory.CreateClient();
+		using var player = factory.CreateClient();
+		await AuthenticationHelper.AuthenticateAsAsync(manager, "team_manager@example.com", "password");
+		await AuthenticationHelper.AuthenticateAsAsync(player, "referee@example.com", "password");
+		var create = await manager.PostAsJsonAsync("/api/v2/teams/TM_1/practices", new
+		{
+			name = "Original", date = "2027-03-21", time = "10:00:00", durationMinutes = 90,
+			timeZone = "Europe/Madrid", repeatUntil = "2027-04-11"
+		});
+		Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+		var ids = (await create.Content.ReadFromJsonAsync<string[]>())!;
+		var other = await manager.PostAsJsonAsync("/api/v2/teams/TM_1/practices", new
+		{
+			name = "Other series", date = "2027-03-21", time = "10:00:00", durationMinutes = 90, timeZone = "Europe/Madrid"
+		});
+		var otherId = (await other.Content.ReadFromJsonAsync<string[]>())![0];
+		Assert.Equal(HttpStatusCode.NoContent, (await manager.DeleteAsync($"/api/v2/teams/TM_1/practices/{ids[2]}")).StatusCode);
+		Assert.Equal(HttpStatusCode.NoContent, (await player.PutAsJsonAsync($"/api/v2/practices/{ids[0]}/response", new { response = "Yes" })).StatusCode);
+		var updateUrl = $"/api/v2/teams/TM_1/practices/{ids[1]}";
+		var request = new
+		{
+			name = "Revised", date = "2027-03-29", time = "11:15:00", durationMinutes = 60,
+			timeZone = "Europe/Madrid", includeFuture, includeAll
+		};
+		Assert.Equal(HttpStatusCode.Forbidden, (await player.PutAsJsonAsync(updateUrl, request)).StatusCode);
+		Assert.Equal(HttpStatusCode.BadRequest, (await manager.PutAsJsonAsync(updateUrl, new
+		{
+			name = "Invalid", date = "2027-03-29", time = "11:15:00", durationMinutes = 60,
+			timeZone = "Europe/Madrid", includeFuture = true, includeAll = true
+		})).StatusCode);
+		Assert.Equal(HttpStatusCode.NoContent, (await manager.PutAsJsonAsync(updateUrl, request)).StatusCode);
+		var visible = (await player.GetFromJsonAsync<JsonElement[]>("/api/v2/practices"))!;
+		Assert.Equal(expectedCount, visible.Count(practice => practice.GetProperty("name").GetString() == "Revised"));
+		var anchor = visible.Single(practice => practice.GetProperty("id").GetString() == ids[1]);
+		Assert.Equal(DateTimeOffset.Parse("2027-03-29T09:15:00Z"), anchor.GetProperty("startsAt").GetDateTimeOffset());
+		var earlier = visible.Single(practice => practice.GetProperty("id").GetString() == ids[0]);
+		Assert.Equal(includeAll ? DateTimeOffset.Parse("2027-03-22T10:15:00Z") : DateTimeOffset.Parse("2027-03-21T09:00:00Z"),
+			earlier.GetProperty("startsAt").GetDateTimeOffset());
+		Assert.Equal("Yes", earlier.GetProperty("response").GetString());
+		var later = visible.Single(practice => practice.GetProperty("id").GetString() == ids[3]);
+		Assert.Equal(includeAll || includeFuture ? DateTimeOffset.Parse("2027-04-12T09:15:00Z") : DateTimeOffset.Parse("2027-04-11T08:00:00Z"),
+			later.GetProperty("startsAt").GetDateTimeOffset());
+		Assert.Equal("Other series", visible.Single(practice => practice.GetProperty("id").GetString() == otherId).GetProperty("name").GetString());
+		Assert.Equal(HttpStatusCode.NotFound, (await player.GetAsync($"/api/v2/practices/{ids[2]}")).StatusCode);
+	}
+
 	[Fact]
 	public async Task SchedulingAndVisibility_RespectTeamAndIndividualGuestAccess()
 	{
@@ -417,9 +470,9 @@ public class TeamPracticesApiIntegrationTests
 
 		var attendanceUrl = $"/api/v2/teams/TM_1/practices/{ids[0]}/attendance";
 		Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(attendanceUrl)).StatusCode);
-		Assert.Equal(HttpStatusCode.Forbidden, (await player.GetAsync(attendanceUrl)).StatusCode);
-		Assert.Equal(HttpStatusCode.Forbidden, (await guest.GetAsync(attendanceUrl)).StatusCode);
-		Assert.Equal(HttpStatusCode.Forbidden, (await manager.GetAsync($"/api/v2/teams/TM_2/practices/{ids[0]}/attendance")).StatusCode);
+		Assert.Equal(HttpStatusCode.OK, (await player.GetAsync(attendanceUrl)).StatusCode);
+		Assert.Equal(HttpStatusCode.NotFound, (await guest.GetAsync(attendanceUrl)).StatusCode);
+		Assert.Equal(HttpStatusCode.NotFound, (await manager.GetAsync($"/api/v2/teams/TM_2/practices/{ids[0]}/attendance")).StatusCode);
 		var attendance = await manager.GetFromJsonAsync<JsonElement[]>(attendanceUrl);
 		Assert.NotNull(attendance);
 		Assert.Contains(attendance!, attendee => !attendee.GetProperty("isGuest").GetBoolean() &&
@@ -428,6 +481,68 @@ public class TeamPracticesApiIntegrationTests
 			attendee.TryGetProperty("response", out var response) && response.GetString() == "Maybe");
 		var otherAttendance = await manager.GetFromJsonAsync<JsonElement[]>($"/api/v2/teams/TM_1/practices/{ids[1]}/attendance");
 		Assert.DoesNotContain(otherAttendance!, attendee => attendee.GetProperty("isGuest").GetBoolean());
+	}
+
+	[Fact]
+	public async Task Attendance_CountsCurrentParticipantsAndKeepsNamesPrivateFromGuests()
+	{
+		using var factory = new PracticeWebApplicationFactory();
+		using var manager = factory.CreateClient();
+		using var player = factory.CreateClient();
+		using var guest = factory.CreateClient();
+		using var anonymous = factory.CreateClient();
+		await AuthenticationHelper.AuthenticateAsAsync(manager, "team_manager@example.com", "password");
+		await AuthenticationHelper.AuthenticateAsAsync(player, "referee@example.com", "password");
+		await AuthenticationHelper.AuthenticateAsAsync(guest, "ngb_admin@example.com", "password");
+		var create = await manager.PostAsJsonAsync("/api/v2/teams/TM_1/practices", new
+		{
+			name = "Attendance practice", date = "2027-03-21", time = "10:00:00", durationMinutes = 90,
+			timeZone = "Europe/Madrid", repeatUntil = "2027-03-28"
+		});
+		Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+		var ids = (await create.Content.ReadFromJsonAsync<string[]>())!;
+		var practiceUrl = $"/api/v2/practices/{ids[0]}";
+		var attendanceUrl = $"/api/v2/teams/TM_1/practices/{ids[0]}/attendance";
+		var initial = await player.GetFromJsonAsync<JsonElement>(practiceUrl);
+		Assert.Equal((0, 0, 0), Counts(initial));
+		Assert.Equal(HttpStatusCode.NotFound, (await guest.GetAsync(attendanceUrl)).StatusCode);
+		Assert.Equal(HttpStatusCode.NoContent, (await manager.PostAsJsonAsync(
+			$"/api/v2/teams/TM_1/practices/{ids[0]}/guests", new { email = "ngb_admin@example.com" })).StatusCode);
+		Assert.Equal(HttpStatusCode.NoContent, (await manager.PutAsJsonAsync($"{practiceUrl}/response", new { response = "Yes" })).StatusCode);
+		Assert.Equal(HttpStatusCode.NoContent, (await player.PutAsJsonAsync($"{practiceUrl}/response", new { response = "Maybe" })).StatusCode);
+		Assert.Equal(HttpStatusCode.NoContent, (await guest.PutAsJsonAsync($"{practiceUrl}/response", new { response = "No" })).StatusCode);
+		var guestPractice = await guest.GetFromJsonAsync<JsonElement>(practiceUrl);
+		Assert.Equal((1, 1, 1), Counts(guestPractice));
+		Assert.False(guestPractice.TryGetProperty("attendees", out _));
+		var listed = (await guest.GetFromJsonAsync<JsonElement[]>("/api/v2/practices"))!;
+		Assert.Equal((1, 1, 1), Counts(listed[0]));
+		Assert.Single(listed);
+		var other = await player.GetFromJsonAsync<JsonElement>($"/api/v2/practices/{ids[1]}");
+		Assert.Equal((0, 0, 0), Counts(other));
+		Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(attendanceUrl)).StatusCode);
+		Assert.Equal(HttpStatusCode.NotFound, (await guest.GetAsync(attendanceUrl)).StatusCode);
+		var attendance = (await player.GetFromJsonAsync<JsonElement[]>(attendanceUrl))!;
+		Assert.Contains(attendance, attendee => attendee.GetProperty("isGuest").GetBoolean() && attendee.GetProperty("response").GetString() == "No");
+		Assert.Equal(HttpStatusCode.NotFound, (await player.GetAsync($"/api/v2/teams/TM_2/practices/{ids[0]}/attendance")).StatusCode);
+
+		using var scope = factory.Services.CreateScope();
+		var db = scope.ServiceProvider.GetRequiredService<ManagementHubDbContext>();
+		var playerDbId = await db.Users.Where(user => user.Email == "referee@example.com").Select(user => user.Id).SingleAsync();
+		db.RefereeTeams.RemoveRange(await db.RefereeTeams.Where(member => member.TeamId == 1 && member.RefereeId == playerDbId).ToListAsync());
+		db.TeamPracticeGuests.RemoveRange(await db.TeamPracticeGuests.ToListAsync());
+		await db.SaveChangesAsync();
+		var current = await manager.GetFromJsonAsync<JsonElement>(practiceUrl);
+		Assert.Equal((1, 0, 0), Counts(current));
+		Assert.Equal(HttpStatusCode.NotFound, (await player.GetAsync(attendanceUrl)).StatusCode);
+		var currentAttendance = (await manager.GetFromJsonAsync<JsonElement[]>(attendanceUrl))!;
+		Assert.Equal(attendance.Length - 2, currentAttendance.Length);
+		Assert.DoesNotContain(currentAttendance, attendee =>
+			attendee.TryGetProperty("response", out var response) && response.GetString() is "Maybe" or "No");
+		Assert.Equal(HttpStatusCode.NoContent, (await manager.DeleteAsync($"/api/v2/teams/TM_1/practices/{ids[0]}")).StatusCode);
+		Assert.Equal(HttpStatusCode.NotFound, (await manager.GetAsync(attendanceUrl)).StatusCode);
+
+		static (int Going, int Maybe, int NotGoing) Counts(JsonElement practice) =>
+			(practice.GetProperty("goingCount").GetInt32(), practice.GetProperty("maybeCount").GetInt32(), practice.GetProperty("notGoingCount").GetInt32());
 	}
 
 	private sealed class PracticeWebApplicationFactory : WebApplicationFactory<Program>

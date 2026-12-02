@@ -7,6 +7,7 @@ using ManagementHub.Models.Abstraction.Contexts.Providers;
 using ManagementHub.Models.Domain.Practices;
 using ManagementHub.Models.Domain.Team;
 using ManagementHub.Models.Domain.User;
+using ManagementHub.Models.Enums;
 using ManagementHub.Storage.Extensions;
 using Microsoft.EntityFrameworkCore;
 
@@ -24,6 +25,7 @@ public sealed class DbTeamPracticeContextProvider : ITeamPracticeContextProvider
 		var managedTeams = this.dbContext.ManagedTeamIds(userId);
 		var memberTeams = this.dbContext.MemberTeamIds(userId);
 		var userIds = this.dbContext.Users.AsNoTracking().WithIdentifier(userId).Select(user => user.Id);
+		var currentAttendance = this.dbContext.CurrentPracticeAttendance();
 		var query = this.dbContext.VisibleTo(userId).Where(practice => practice.CancelledAt == null);
 		if (practiceId.HasValue)
 		{
@@ -45,6 +47,9 @@ public sealed class DbTeamPracticeContextProvider : ITeamPracticeContextProvider
 				practice.TimeZone,
 				IsManager = managedTeams.Contains(practice.Series.TeamId),
 				IsMember = memberTeams.Contains(practice.Series.TeamId),
+				GoingCount = currentAttendance.Count(attendance => attendance.PracticeId == practice.Id && attendance.Response == PracticeResponse.Yes),
+				MaybeCount = currentAttendance.Count(attendance => attendance.PracticeId == practice.Id && attendance.Response == PracticeResponse.Maybe),
+				NotGoingCount = currentAttendance.Count(attendance => attendance.PracticeId == practice.Id && attendance.Response == PracticeResponse.No),
 				Response = practice.Attendance.Where(attendance => userIds.Contains(attendance.UserId))
 					.Select(attendance => attendance.Response).FirstOrDefault(),
 				ReminderMinutes = practice.Attendance.Where(attendance => userIds.Contains(attendance.UserId))
@@ -70,17 +75,22 @@ public sealed class DbTeamPracticeContextProvider : ITeamPracticeContextProvider
 			practice.Response,
 			practice.ReminderMinutes,
 			practice.RemindByEmail,
-			practice.RemindInApp)).ToArray();
+			practice.RemindInApp,
+			practice.GoingCount,
+			practice.MaybeCount,
+			practice.NotGoingCount)).ToArray();
 	}
 
 	public async Task<IReadOnlyList<ITeamPracticeContextProvider.Attendee>?> GetAttendanceAsync(
-		TeamIdentifier teamId, PracticeIdentifier practiceId, UserIdentifier managerId, CancellationToken cancellationToken)
+		TeamIdentifier teamId, PracticeIdentifier practiceId, UserIdentifier userId, CancellationToken cancellationToken)
 	{
-		var managedTeams = this.dbContext.ManagedTeamIds(managerId);
+		var managedTeams = this.dbContext.ManagedTeamIds(userId);
+		var memberTeams = this.dbContext.MemberTeamIds(userId);
 		var uniqueId = practiceId.ToString();
 		var practiceDbId = await this.dbContext.TeamPractices.AsNoTracking()
 			.Where(practice => practice.UniqueId == uniqueId && practice.Series.TeamId == teamId.Id &&
-				practice.CancelledAt == null && managedTeams.Contains(practice.Series.TeamId))
+				practice.CancelledAt == null &&
+				(managedTeams.Contains(practice.Series.TeamId) || memberTeams.Contains(practice.Series.TeamId)))
 			.Select(practice => (long?)practice.Id).SingleOrDefaultAsync(cancellationToken);
 		if (!practiceDbId.HasValue) return null;
 

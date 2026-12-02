@@ -1,12 +1,14 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "../../../utils/test-utils";
+import { fireEvent, render, screen, waitFor, within } from "../../../utils/test-utils";
 import PracticeList from "./PracticeList";
 
 const mockRespond = jest.fn();
 const mockInvite = jest.fn();
 const mockAttendance = jest.fn();
 const mockCancel = jest.fn();
-jest.mock("./PracticeInviteLink", () => () => <div>Invite with a link</div>);
+jest.mock("./PracticeInviteLink", () => function MockPracticeInviteLink() {
+  return <div>Invite with a link</div>;
+});
 
 jest.mock("../../../store/teamPracticesApi", () => ({
   useUpdatePracticeResponseMutation: () => [mockRespond, { isLoading: false }],
@@ -27,6 +29,9 @@ const practice = {
   isManager: true,
   remindByEmail: false,
   remindInApp: false,
+  goingCount: 2,
+  maybeCount: 1,
+  notGoingCount: 1,
 };
 
 beforeEach(() => {
@@ -59,7 +64,11 @@ test("reports failures and hides invitations from non-managers", async () => {
   render(<PracticeList practices={[{ ...practice, isManager: false, isGuest: true }]} cacheScope="user-a" />);
 
   expect(screen.queryByLabelText("Invite a guest by email")).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Show attendance" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Attendance details" })).not.toBeInTheDocument();
+  expect(screen.getByText("2 going")).toBeInTheDocument();
+  expect(screen.getByText("1 maybe")).toBeInTheDocument();
+  expect(screen.getByText("1 not going")).toBeInTheDocument();
+  expect(mockAttendance).not.toHaveBeenCalled();
   expect(screen.queryByRole("button", { name: "Cancel this practice" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Edit practice" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "No" }));
@@ -80,25 +89,98 @@ test("asks for confirmation before cancelling the selected and later occurrences
   confirm.mockRestore();
 });
 
-test("shows current attendee responses only when the manager opens attendance", () => {
+test.each([true, false])("shows counts and lazily loads grouped names for a team participant (manager: %s)", (isManager) => {
   mockAttendance.mockReturnValue({
     currentData: [
       { userId: "U_1", firstName: "Alex", lastName: "Smith", isGuest: false, response: "Yes" },
       { userId: "U_2", firstName: "Sam", lastName: "Lee", isGuest: true, response: "Maybe" },
+      { userId: "U_3", firstName: "Jo", lastName: "Doe", isGuest: false, response: "No" },
+      { userId: "U_4", firstName: "Pat", lastName: "Jones", isGuest: false },
+    ],
+    isFetching: false, isError: false,
+  });
+  render(<PracticeList practices={[{ ...practice, isManager }]} cacheScope="user-a" />);
+  expect(mockAttendance).not.toHaveBeenCalled();
+
+  expect(screen.getByText("2 going")).toBeInTheDocument();
+  const details = screen.getByRole("button", { name: "Attendance details" });
+  expect(details).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(details);
+  expect(details).toHaveAttribute("aria-expanded", "true");
+  expect(mockAttendance).toHaveBeenCalledWith(
+    { teamId: "TM_1", practiceId: "PR_1", cacheScope: "user-a" }, { refetchOnMountOrArgChange: true }
+  );
+  expect(within(screen.getByRole("list", { name: "Yes for Training" })).getByText("Alex Smith")).toBeInTheDocument();
+  expect(within(screen.getByRole("list", { name: "Maybe for Training" })).getByText("Guest")).toBeInTheDocument();
+  expect(within(screen.getByRole("list", { name: "No for Training" })).getByText("Jo Doe")).toBeInTheDocument();
+  expect(within(screen.getByRole("list", { name: "Not answered for Training" })).getByText("Pat Jones")).toBeInTheDocument();
+  expect(screen.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent)).toEqual([
+    "Who is attending?", "Yes (1)", "Maybe (1)", "No (1)", "Not answered (1)",
+  ]);
+  fireEvent.click(screen.getByRole("button", { name: "Hide attendance details" }));
+  expect(screen.queryByText("Alex Smith")).not.toBeInTheDocument();
+});
+
+test.each(["Yes", "No", "Maybe"] as const)("marks only the chosen %s response for selected styling", (response) => {
+  render(<PracticeList practices={[{ ...practice, response }]} cacheScope="user-a" />);
+  const buttons = within(screen.getByRole("group", { name: "Response to Training" })).getAllByRole("button");
+  for (const button of buttons) {
+    expect(button).toHaveAttribute("data-response", button.textContent);
+    expect(button).toHaveAttribute("aria-pressed", String(button.textContent === response));
+  }
+});
+
+test.each([
+  [{ isFetching: true, isError: false }, "Loading attendance..."],
+  [{ isFetching: false, isError: true }, "Could not load attendance."],
+])("surfaces attendance query state %j", (state, message) => {
+  mockAttendance.mockReturnValue(state);
+  render(<PracticeList practices={[practice]} cacheScope="user-a" />);
+  fireEvent.click(screen.getByRole("button", { name: "Attendance details" }));
+  expect(screen.getByText(message)).toBeInTheDocument();
+  expect(screen.queryByText("No participants yet.")).not.toBeInTheDocument();
+});
+
+test("shows one empty attendance message without response groups, and updates card counts", () => {
+  mockAttendance.mockReturnValue({ currentData: [], isFetching: false, isError: false });
+  const { rerender } = render(<PracticeList practices={[{ ...practice, goingCount: 0, maybeCount: 0, notGoingCount: 0 }]} cacheScope="user-a" />);
+  expect(screen.getByText("0 going")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Attendance details" }));
+  expect(screen.getByText("No participants yet.")).toBeInTheDocument();
+  expect(screen.queryByRole("list")).not.toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 4 })).toHaveTextContent("Who is attending?");
+  rerender(<PracticeList practices={[practice]} cacheScope="user-a" />);
+  expect(screen.getByText("2 going")).toBeInTheDocument();
+  expect(screen.queryByText("0 going")).not.toBeInTheDocument();
+});
+
+test("hides empty response groups and removes groups when their last participant changes response", () => {
+  mockAttendance.mockReturnValue({
+    currentData: [
+      { userId: "U_1", firstName: "Alex", response: "Yes" },
+      { userId: "U_2", firstName: "Sam", response: "Yes" },
+      { userId: "U_3", firstName: "Pat", response: null },
     ],
     isFetching: false, isError: false,
   });
   render(<PracticeList practices={[practice]} cacheScope="user-a" />);
-  expect(mockAttendance).not.toHaveBeenCalled();
-
-  expect(screen.queryByRole("button", { name: "Show attendance" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Manage practice" }));
-  fireEvent.click(screen.getByRole("button", { name: "Show attendance" }));
-  expect(mockAttendance).toHaveBeenCalledWith(
-    { teamId: "TM_1", practiceId: "PR_1", cacheScope: "user-a" }, { refetchOnMountOrArgChange: true }
-  );
-  expect(screen.getByText("Alex Smith: Yes")).toBeInTheDocument();
-  expect(screen.getByText("Sam Lee · Guest: Maybe")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Attendance details" }));
+  expect(screen.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent)).toEqual([
+    "Who is attending?", "Yes (2)", "Not answered (1)",
+  ]);
+  mockAttendance.mockReturnValue({
+    currentData: [
+      { userId: "U_1", firstName: "Alex", response: "No" },
+      { userId: "U_2", firstName: "Sam", response: "No" },
+      { userId: "U_3", firstName: "Pat", response: "No" },
+    ],
+    isFetching: false, isError: false,
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Hide attendance details" }));
+  fireEvent.click(screen.getByRole("button", { name: "Attendance details" }));
+  expect(screen.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent)).toEqual([
+    "Who is attending?", "No (3)",
+  ]);
 });
 
 test("limits a 52-occurrence series to five cards per page and keeps occurrence actions correct", () => {

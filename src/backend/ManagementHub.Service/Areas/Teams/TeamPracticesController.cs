@@ -181,9 +181,8 @@ public sealed class TeamPracticesController : ControllerBase
 		return visible.Count == 0 ? this.NotFound() : this.Ok(PracticeViewModel.FromPractice(visible[0]));
 	}
 
-	/// <summary>List the responses for one practice managed by the current user.</summary>
+	/// <summary>List attendee names and responses for a practice belonging to the current user's team. Guests cannot access names.</summary>
 	[HttpGet("teams/{teamId}/practices/{practiceId}/attendance")]
-	[Authorize(AuthorizationPolicies.TeamManagerPolicy)]
 	[Tags("Practice")]
 	[ProducesResponseType(typeof(IReadOnlyList<PracticeAttendeeViewModel>), StatusCodes.Status200OK)]
 	[ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -218,7 +217,7 @@ public sealed class TeamPracticesController : ControllerBase
 		};
 	}
 
-	/// <summary>Update one practice, optionally including later occurrences in the same series.</summary>
+	/// <summary>Update one practice, this and later occurrences, or every non-cancelled occurrence in its series.</summary>
 	[HttpPut("teams/{teamId}/practices/{practiceId}")]
 	[Authorize(AuthorizationPolicies.TeamManagerPolicy)]
 	[Tags("Practice")]
@@ -236,7 +235,7 @@ public sealed class TeamPracticesController : ControllerBase
 		var result = await this.updatePractice.ExecuteAsync(new IUpdateTeamPracticeCommand.Request(
 			teamId, practiceId, user.UserId, request.Name, request.Description, request.Location,
 			request.Date!.Value.ToDateTime(request.Time!.Value), zone,
-			TimeSpan.FromMinutes(request.DurationMinutes!.Value), request.IncludeFuture), cancellationToken);
+			TimeSpan.FromMinutes(request.DurationMinutes!.Value), request.IncludeFuture, request.IncludeAll), cancellationToken);
 		return result switch
 		{
 			IUpdateTeamPracticeCommand.Outcome.Success => this.NoContent(),
@@ -315,7 +314,7 @@ public sealed record CreateTeamPracticeRequest
 	public DateOnly? RepeatUntil { get; init; }
 }
 
-/// <summary>Updated practice details and whether to apply them to later occurrences.</summary>
+/// <summary>Updated practice details. Leave both scope flags off for one practice; select only one flag to update later occurrences or the entire series.</summary>
 public sealed record UpdateTeamPracticeRequest
 {
 	[Required, MaxLength(200)]
@@ -332,6 +331,7 @@ public sealed record UpdateTeamPracticeRequest
 	[Required, MaxLength(100)]
 	public required string TimeZone { get; init; }
 	public bool IncludeFuture { get; init; }
+	public bool IncludeAll { get; init; }
 }
 
 /// <summary>The current user's response to a practice.</summary>
@@ -384,10 +384,14 @@ public sealed record PracticeViewModel(
 	PracticeResponse? Response,
 	int? ReminderMinutes,
 	[property: Required] bool RemindByEmail,
-	[property: Required] bool RemindInApp)
+	[property: Required] bool RemindInApp,
+	[property: Required] int GoingCount,
+	[property: Required] int MaybeCount,
+	[property: Required] int NotGoingCount)
 {
 	public static PracticeViewModel FromPractice(ITeamPracticeContextProvider.Practice practice) =>
 		new(practice.Id, practice.TeamId, practice.TeamName, practice.Name, practice.Description,
 			practice.Location, practice.StartsAt, practice.EndsAt, practice.TimeZone, practice.IsGuest, practice.IsManager,
-			practice.Response, practice.ReminderMinutes, practice.RemindByEmail, practice.RemindInApp);
+			practice.Response, practice.ReminderMinutes, practice.RemindByEmail, practice.RemindInApp,
+			practice.GoingCount, practice.MaybeCount, practice.NotGoingCount);
 }

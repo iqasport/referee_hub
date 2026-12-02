@@ -174,6 +174,9 @@ export type PracticeViewModel = {
   reminderMinutes?: number | null;
   remindByEmail: boolean;
   remindInApp: boolean;
+  goingCount: number;
+  maybeCount: number;
+  notGoingCount: number;
 };
 export type ProblemDetails = {
   type?: string | null;
@@ -213,6 +216,7 @@ export type UpdateTeamPracticeRequest = {
   durationMinutes: number;
   timeZone: string;
   includeFuture?: boolean;
+  includeAll?: boolean;
 };
 export type CreateTeamPracticeRequest = {
   name: string;

@@ -26,11 +26,14 @@ public interface ITeamPracticeContextProvider
 		PracticeResponse? Response,
 		int? ReminderMinutes,
 		bool RemindByEmail,
-		bool RemindInApp);
+		bool RemindInApp,
+		int GoingCount,
+		int MaybeCount,
+		int NotGoingCount);
 
 	public sealed record Attendee(UserIdentifier UserId, string? FirstName, string? LastName, bool IsGuest, PracticeResponse? Response);
 
 	Task<IReadOnlyList<Practice>> GetVisibleAsync(UserIdentifier userId, PracticeIdentifier? practiceId, CancellationToken cancellationToken);
 	Task<IReadOnlyList<Attendee>?> GetAttendanceAsync(
-		TeamIdentifier teamId, PracticeIdentifier practiceId, UserIdentifier managerId, CancellationToken cancellationToken);
+		TeamIdentifier teamId, PracticeIdentifier practiceId, UserIdentifier userId, CancellationToken cancellationToken);
 }

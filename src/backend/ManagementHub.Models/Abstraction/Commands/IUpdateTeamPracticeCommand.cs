@@ -27,7 +27,8 @@ public interface IUpdateTeamPracticeCommand
 		DateTime LocalStart,
 		TimeZoneInfo TimeZone,
 		TimeSpan Duration,
-		bool IncludeFuture);
+		bool IncludeFuture,
+		bool IncludeAll = false);
 
 	Task<Outcome> ExecuteAsync(Request request, CancellationToken cancellationToken);
 }

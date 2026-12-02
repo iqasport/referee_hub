@@ -55,8 +55,8 @@ public sealed class UpdateTeamPracticeCommand : IUpdateTeamPracticeCommand
 
 			var practices = await this.dbContext.TeamPractices
 				.Where(practice => practice.CancelledAt == null &&
-					(request.IncludeFuture
-						? practice.SeriesId == anchor.SeriesId && practice.StartsAt >= anchor.StartsAt
+					(request.IncludeFuture || request.IncludeAll
+						? practice.SeriesId == anchor.SeriesId && (request.IncludeAll || practice.StartsAt >= anchor.StartsAt)
 						: practice.Id == anchor.Id))
 				.OrderBy(practice => practice.StartsAt).ThenBy(practice => practice.Id)
 				.ToListAsync(cancellationToken);
@@ -80,7 +80,8 @@ public sealed class UpdateTeamPracticeCommand : IUpdateTeamPracticeCommand
 		!(string.IsNullOrWhiteSpace(request.Name) || request.Name.Length > 200 ||
 			request.Location?.Length > 500 || request.TimeZone is null || request.TimeZone.Id.Length > 100 ||
 			request.LocalStart.Kind != DateTimeKind.Unspecified ||
-			request.LocalStart.Year < 2 || request.LocalStart.Year > 9997 || request.Duration <= TimeSpan.Zero);
+			request.LocalStart.Year < 2 || request.LocalStart.Year > 9997 || request.Duration <= TimeSpan.Zero ||
+			(request.IncludeFuture && request.IncludeAll));
 
 	private static List<DateTimeOffset>? GetStarts(
 		List<TeamPractice> practices, IUpdateTeamPracticeCommand.Request request, DateTime anchorStart, TimeZoneInfo anchorZone)

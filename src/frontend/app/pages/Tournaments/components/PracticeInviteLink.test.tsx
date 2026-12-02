@@ -13,6 +13,7 @@ test("creates a link to only the selected practice and surfaces clipboard failur
     id: "PR_1", teamId: "TM_1", teamName: "Team A", name: "Training",
     startsAt: "2027-01-01T10:00:00Z", endsAt: "2027-01-01T11:00:00Z", timeZone: "UTC",
     isGuest: false, isManager: true, remindByEmail: false, remindInApp: false,
+    goingCount: 0, maybeCount: 0, notGoingCount: 0,
   }} />);
   fireEvent.click(screen.getByRole("button", { name: "Create invitation link" }));
   expect(await screen.findByLabelText("Invitation link")).toHaveValue(`${window.location.origin}/practice-invitation#protected-token`);

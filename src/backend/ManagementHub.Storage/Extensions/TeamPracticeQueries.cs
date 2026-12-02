@@ -8,6 +8,15 @@ namespace ManagementHub.Storage.Extensions;
 
 public static class TeamPracticeQueries
 {
+	public static IQueryable<TeamPracticeAttendance> CurrentPracticeAttendance(this ManagementHubDbContext dbContext)
+	{
+		var members = dbContext.CurrentPracticeTeamMembers();
+		return dbContext.TeamPracticeAttendance.AsNoTracking().Where(attendance =>
+			members.Any(member => member.TeamId == attendance.Practice.Series.TeamId && member.RefereeId == attendance.UserId) ||
+			dbContext.TeamManagers.Any(manager => manager.TeamId == attendance.Practice.Series.TeamId && manager.UserId == attendance.UserId) ||
+			attendance.Practice.Guests.Any(guest => guest.UserId == attendance.UserId));
+	}
+
 	public static IQueryable<TeamPractice> VisibleTo(this ManagementHubDbContext dbContext, UserIdentifier userId)
 	{
 		var userIds = dbContext.Users.AsNoTracking().WithIdentifier(userId).Select(user => user.Id);
