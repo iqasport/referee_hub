@@ -28,9 +28,7 @@ public sealed class UpdatePracticeReminderCommand : IUpdatePracticeReminderComma
 		PracticeIdentifier practiceId, UserIdentifier userId, int? reminderMinutes,
 		bool remindByEmail, bool remindInApp, CancellationToken cancellationToken)
 	{
-		if (reminderMinutes is null
-			? remindByEmail || remindInApp
-			: (reminderMinutes != 60 && reminderMinutes != 1440 && reminderMinutes != 10080) || (!remindByEmail && !remindInApp))
+		if (!IsValidReminder(reminderMinutes, remindByEmail, remindInApp))
 			return IUpdatePracticeReminderCommand.Outcome.InvalidReminder;
 
 		return await this.dbContext.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
@@ -51,17 +49,27 @@ public sealed class UpdatePracticeReminderCommand : IUpdatePracticeReminderComma
 				attendance = new TeamPracticeAttendance { PracticeId = practiceDbId.Value, UserId = userDbId };
 				this.dbContext.TeamPracticeAttendance.Add(attendance);
 			}
-			if (attendance.ReminderMinutes != reminderMinutes || (!attendance.RemindByEmail && remindByEmail))
-				attendance.EmailReminderSentAt = null;
-			if (attendance.ReminderMinutes != reminderMinutes || (!attendance.RemindInApp && remindInApp))
-				attendance.InAppReminderSentAt = null;
-			attendance.ReminderMinutes = reminderMinutes;
-			attendance.RemindByEmail = remindByEmail;
-			attendance.RemindInApp = remindInApp;
-			attendance.UpdatedAt = DateTime.UtcNow;
+			ApplyReminder(attendance, reminderMinutes, remindByEmail, remindInApp);
 			await this.dbContext.SaveChangesAsync(cancellationToken);
 			await transaction.CommitAsync(cancellationToken);
 			return IUpdatePracticeReminderCommand.Outcome.Success;
 		});
+	}
+
+	private static bool IsValidReminder(int? reminderMinutes, bool remindByEmail, bool remindInApp) =>
+		reminderMinutes is null
+			? !remindByEmail && !remindInApp
+			: (reminderMinutes == 60 || reminderMinutes == 1440 || reminderMinutes == 10080) && (remindByEmail || remindInApp);
+
+	private static void ApplyReminder(TeamPracticeAttendance attendance, int? reminderMinutes, bool remindByEmail, bool remindInApp)
+	{
+		if (attendance.ReminderMinutes != reminderMinutes || (!attendance.RemindByEmail && remindByEmail))
+			attendance.EmailReminderSentAt = null;
+		if (attendance.ReminderMinutes != reminderMinutes || (!attendance.RemindInApp && remindInApp))
+			attendance.InAppReminderSentAt = null;
+		attendance.ReminderMinutes = reminderMinutes;
+		attendance.RemindByEmail = remindByEmail;
+		attendance.RemindInApp = remindInApp;
+		attendance.UpdatedAt = DateTime.UtcNow;
 	}
 }
