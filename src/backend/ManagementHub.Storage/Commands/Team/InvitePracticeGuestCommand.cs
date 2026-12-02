@@ -52,25 +52,15 @@ public sealed class InvitePracticeGuestCommand : IInvitePracticeGuestCommand
 				.Select(manager => (long?)manager.UserId).SingleOrDefaultAsync(cancellationToken);
 			if (!managerDbId.HasValue) return IInvitePracticeGuestCommand.Outcome.Forbidden;
 
-			var practiceUniqueId = practiceId.ToString();
-			var now = DateTime.UtcNow;
-			var practiceDbId = await this.dbContext.TeamPractices.AsNoTracking()
-				.Where(practice => practice.UniqueId == practiceUniqueId && practice.Series.TeamId == teamId.Id && practice.CancelledAt == null)
-				.Where(practice => !requireUpcoming || practice.StartsAt > now)
-				.Select(practice => (long?)practice.Id).SingleOrDefaultAsync(cancellationToken);
+			var practiceDbId = await this.GetPracticeIdAsync(teamId, practiceId, requireUpcoming, cancellationToken);
 			if (!practiceDbId.HasValue) return IInvitePracticeGuestCommand.Outcome.NotFound;
 
 			var guest = await users
-				.Select(user => new { user.Id, user.UniqueId }).SingleOrDefaultAsync(cancellationToken);
+				.Select(user => new GuestUser(user.Id, user.UniqueId)).SingleOrDefaultAsync(cancellationToken);
 			if (guest is null) return IInvitePracticeGuestCommand.Outcome.NotFound;
 
-			var guestId = guest.UniqueId is null ? UserIdentifier.FromLegacyUserId(guest.Id) : UserIdentifier.Parse(guest.UniqueId);
-			if (await this.dbContext.MemberTeamIds(guestId).ContainsAsync(teamId.Id, cancellationToken) ||
-				await this.dbContext.ManagedTeamIds(guestId).ContainsAsync(teamId.Id, cancellationToken))
-				return IInvitePracticeGuestCommand.Outcome.AlreadyMember;
-			if (await this.dbContext.TeamPracticeGuests.AsNoTracking().AnyAsync(
-				invitation => invitation.PracticeId == practiceDbId.Value && invitation.UserId == guest.Id, cancellationToken))
-				return IInvitePracticeGuestCommand.Outcome.AlreadyInvited;
+			var guestStatus = await this.GetGuestStatusAsync(teamId, practiceDbId.Value, guest, cancellationToken);
+			if (guestStatus != IInvitePracticeGuestCommand.Outcome.Success) return guestStatus;
 
 			this.dbContext.TeamPracticeGuests.Add(new TeamPracticeGuest
 			{
@@ -84,4 +74,29 @@ public sealed class InvitePracticeGuestCommand : IInvitePracticeGuestCommand
 			return IInvitePracticeGuestCommand.Outcome.Success;
 		});
 	}
+
+	private Task<long?> GetPracticeIdAsync(
+		TeamIdentifier teamId, PracticeIdentifier practiceId, bool requireUpcoming, CancellationToken cancellationToken)
+	{
+		var practiceUniqueId = practiceId.ToString();
+		var now = DateTime.UtcNow;
+		return this.dbContext.TeamPractices.AsNoTracking()
+			.Where(practice => practice.UniqueId == practiceUniqueId && practice.Series.TeamId == teamId.Id && practice.CancelledAt == null)
+			.Where(practice => !requireUpcoming || practice.StartsAt > now)
+			.Select(practice => (long?)practice.Id).SingleOrDefaultAsync(cancellationToken);
+	}
+
+	private async Task<IInvitePracticeGuestCommand.Outcome> GetGuestStatusAsync(
+		TeamIdentifier teamId, long practiceDbId, GuestUser guest, CancellationToken cancellationToken)
+	{
+		var guestId = guest.UniqueId is null ? UserIdentifier.FromLegacyUserId(guest.Id) : UserIdentifier.Parse(guest.UniqueId);
+		if (await this.dbContext.MemberTeamIds(guestId).ContainsAsync(teamId.Id, cancellationToken) ||
+			await this.dbContext.ManagedTeamIds(guestId).ContainsAsync(teamId.Id, cancellationToken))
+			return IInvitePracticeGuestCommand.Outcome.AlreadyMember;
+		var alreadyInvited = await this.dbContext.TeamPracticeGuests.AsNoTracking().AnyAsync(
+			invitation => invitation.PracticeId == practiceDbId && invitation.UserId == guest.Id, cancellationToken);
+		return alreadyInvited ? IInvitePracticeGuestCommand.Outcome.AlreadyInvited : IInvitePracticeGuestCommand.Outcome.Success;
+	}
+
+	private sealed record GuestUser(long Id, string? UniqueId);
 }

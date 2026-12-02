@@ -19,6 +19,8 @@ existing Hub user as a guest to an individual practice; the guest cannot see
 other practices unless separately invited. Participants can respond Yes, No or
 Maybe. Each card shows Going, Maybe and Not going counts based on current
 participants, excluding responses from people who no longer have access.
+Zero-count badges are hidden. The selected response button indicates the user's
+answer without repeating text beside "Going?".
 Managers and team members can open "Attendance details" directly on the card
 to see names grouped by response, including people who have not answered yet.
 The groups start with Yes, then Maybe, No and Not answered, with a count for each.

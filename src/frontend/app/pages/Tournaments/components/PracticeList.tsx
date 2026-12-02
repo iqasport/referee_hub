@@ -163,11 +163,13 @@ const PracticeItem: React.FC<{ practice: PracticeViewModel; cacheScope: string }
           <FontAwesomeIcon icon={faMapMarkerAlt} aria-hidden="true" /> {practice.location}
         </p>
       )}
-      <div className="practice-attendance-summary" aria-label={`Attendance summary for ${practice.name}`}>
-        <span className="practice-attendance-going">{practice.goingCount} going</span>
-        <span>{practice.maybeCount} maybe</span>
-        <span>{practice.notGoingCount} not going</span>
-      </div>
+      {(practice.goingCount > 0 || practice.maybeCount > 0 || practice.notGoingCount > 0) && (
+        <div className="practice-attendance-summary" aria-label={`Attendance summary for ${practice.name}`}>
+          {practice.goingCount > 0 && <span className="practice-attendance-going">{practice.goingCount} going</span>}
+          {practice.maybeCount > 0 && <span>{practice.maybeCount} maybe</span>}
+          {practice.notGoingCount > 0 && <span>{practice.notGoingCount} not going</span>}
+        </div>
+      )}
       {!practice.isGuest && (
         <button
           className="practice-action practice-attendance-toggle"
@@ -188,10 +190,7 @@ const PracticeItem: React.FC<{ practice: PracticeViewModel; cacheScope: string }
       )}
       <div className="practice-item-actions">
         <div className="practice-response" role="group" aria-label={`Response to ${practice.name}`}>
-          <span>
-            Going?{" "}
-            <span className="practice-response-status">{practice.response || "Not answered"}</span>
-          </span>
+          <span>Going?</span>
           <div className="practice-response-buttons">
             {(["Yes", "No", "Maybe"] as PracticeResponse[]).map((response) => (
               <button

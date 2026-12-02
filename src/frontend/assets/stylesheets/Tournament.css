@@ -899,7 +899,6 @@
 .practice-attendance-groups .practice-list-label { margin-left: 0.5rem; }
 .practice-item-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 0.75rem; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid #e5e7eb; }
 .practice-response { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; font-size: 0.875rem; font-weight: 600; }
-.practice-response-status { display: block; color: #4b5563; font-weight: 400; font-size: 0.75rem; }
 .practice-response-buttons, .practice-secondary-actions, .practice-management-actions, .practice-cancel-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
 .practice-action {

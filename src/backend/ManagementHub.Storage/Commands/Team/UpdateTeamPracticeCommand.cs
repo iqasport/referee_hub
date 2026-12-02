@@ -44,22 +44,12 @@ public sealed class UpdateTeamPracticeCommand : IUpdateTeamPracticeCommand
 				return IUpdateTeamPracticeCommand.Outcome.Forbidden;
 			}
 
-			var uniqueId = request.PracticeId.ToString();
-			var anchor = await this.dbContext.TeamPractices.AsNoTracking()
-				.Where(practice => practice.UniqueId == uniqueId && practice.Series.TeamId == request.TeamId.Id && practice.CancelledAt == null)
-				.Select(practice => new { practice.Id, practice.SeriesId, practice.StartsAt, practice.TimeZone })
-				.SingleOrDefaultAsync(cancellationToken);
+			var anchor = await this.GetAnchorAsync(request, cancellationToken);
 			if (anchor is null) return IUpdateTeamPracticeCommand.Outcome.NotFound;
 			if (!TimeZoneInfo.TryFindSystemTimeZoneById(anchor.TimeZone, out var anchorZone))
 				return IUpdateTeamPracticeCommand.Outcome.InvalidSchedule;
 
-			var practices = await this.dbContext.TeamPractices
-				.Where(practice => practice.CancelledAt == null &&
-					(request.IncludeFuture || request.IncludeAll
-						? practice.SeriesId == anchor.SeriesId && (request.IncludeAll || practice.StartsAt >= anchor.StartsAt)
-						: practice.Id == anchor.Id))
-				.OrderBy(practice => practice.StartsAt).ThenBy(practice => practice.Id)
-				.ToListAsync(cancellationToken);
+			var practices = await this.GetPracticesAsync(request, anchor, cancellationToken);
 			var starts = GetStarts(practices, request, anchor.StartsAt, anchorZone);
 			if (starts is null) return IUpdateTeamPracticeCommand.Outcome.InvalidSchedule;
 
@@ -75,6 +65,25 @@ public sealed class UpdateTeamPracticeCommand : IUpdateTeamPracticeCommand
 			return IUpdateTeamPracticeCommand.Outcome.Success;
 		});
 	}
+
+	private Task<PracticeAnchor?> GetAnchorAsync(IUpdateTeamPracticeCommand.Request request, CancellationToken cancellationToken)
+	{
+		var uniqueId = request.PracticeId.ToString();
+		return this.dbContext.TeamPractices.AsNoTracking()
+			.Where(practice => practice.UniqueId == uniqueId && practice.Series.TeamId == request.TeamId.Id && practice.CancelledAt == null)
+			.Select(practice => new PracticeAnchor(practice.Id, practice.SeriesId, practice.StartsAt, practice.TimeZone))
+			.SingleOrDefaultAsync(cancellationToken);
+	}
+
+	private Task<List<TeamPractice>> GetPracticesAsync(
+		IUpdateTeamPracticeCommand.Request request, PracticeAnchor anchor, CancellationToken cancellationToken) =>
+		this.dbContext.TeamPractices
+			.Where(practice => practice.CancelledAt == null &&
+				(request.IncludeFuture || request.IncludeAll
+					? practice.SeriesId == anchor.SeriesId && (request.IncludeAll || practice.StartsAt >= anchor.StartsAt)
+					: practice.Id == anchor.Id))
+			.OrderBy(practice => practice.StartsAt).ThenBy(practice => practice.Id)
+			.ToListAsync(cancellationToken);
 
 	private static bool IsValidRequest(IUpdateTeamPracticeCommand.Request request) =>
 		!(string.IsNullOrWhiteSpace(request.Name) || request.Name.Length > 200 ||
@@ -144,4 +153,6 @@ public sealed class UpdateTeamPracticeCommand : IUpdateTeamPracticeCommand
 			.ToListAsync(cancellationToken);
 		foreach (var notification in notifications) notification.ArchivedAt = now;
 	}
+
+	private sealed record PracticeAnchor(long Id, long SeriesId, DateTime StartsAt, string TimeZone);
 }

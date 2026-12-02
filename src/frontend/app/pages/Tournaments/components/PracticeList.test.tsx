@@ -121,9 +121,15 @@ test.each([true, false])("shows counts and lazily loads grouped names for a team
   expect(screen.queryByText("Alex Smith")).not.toBeInTheDocument();
 });
 
-test.each(["Yes", "No", "Maybe"] as const)("marks only the chosen %s response for selected styling", (response) => {
+test.each(["Yes", "No", "Maybe", undefined] as const)("marks the chosen %s response without redundant answer text", (response) => {
   render(<PracticeList practices={[{ ...practice, response }]} cacheScope="user-a" />);
-  const buttons = within(screen.getByRole("group", { name: "Response to Training" })).getAllByRole("button");
+  const group = within(screen.getByRole("group", { name: "Response to Training" }));
+  expect(group.getByText("Going?")).toBeInTheDocument();
+  expect(group.queryByText("Not answered")).not.toBeInTheDocument();
+  for (const label of ["Yes", "No", "Maybe"]) {
+    expect(group.getByText(label)).toBe(group.getByRole("button", { name: label }));
+  }
+  const buttons = group.getAllByRole("button");
   for (const button of buttons) {
     expect(button).toHaveAttribute("data-response", button.textContent);
     expect(button).toHaveAttribute("aria-pressed", String(button.textContent === response));
@@ -144,7 +150,7 @@ test.each([
 test("shows one empty attendance message without response groups, and updates card counts", () => {
   mockAttendance.mockReturnValue({ currentData: [], isFetching: false, isError: false });
   const { rerender } = render(<PracticeList practices={[{ ...practice, goingCount: 0, maybeCount: 0, notGoingCount: 0 }]} cacheScope="user-a" />);
-  expect(screen.getByText("0 going")).toBeInTheDocument();
+  expect(screen.queryByLabelText("Attendance summary for Training")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Attendance details" }));
   expect(screen.getByText("No participants yet.")).toBeInTheDocument();
   expect(screen.queryByRole("list")).not.toBeInTheDocument();
@@ -152,6 +158,18 @@ test("shows one empty attendance message without response groups, and updates ca
   rerender(<PracticeList practices={[practice]} cacheScope="user-a" />);
   expect(screen.getByText("2 going")).toBeInTheDocument();
   expect(screen.queryByText("0 going")).not.toBeInTheDocument();
+});
+
+test.each([
+  [{ goingCount: 1, maybeCount: 0, notGoingCount: 0 }, "1 going"],
+  [{ goingCount: 0, maybeCount: 2, notGoingCount: 0 }, "2 maybe"],
+  [{ goingCount: 0, maybeCount: 0, notGoingCount: 3 }, "3 not going"],
+])("shows only nonzero attendance badges for %j", (counts, text) => {
+  render(<PracticeList practices={[{ ...practice, ...counts }]} cacheScope="user-a" />);
+  expect(screen.getByLabelText("Attendance summary for Training")).toHaveTextContent(text);
+  expect(screen.queryByText("0 going")).not.toBeInTheDocument();
+  expect(screen.queryByText("0 maybe")).not.toBeInTheDocument();
+  expect(screen.queryByText("0 not going")).not.toBeInTheDocument();
 });
 
 test("hides empty response groups and removes groups when their last participant changes response", () => {
