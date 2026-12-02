@@ -399,7 +399,6 @@ public class TeamPracticesApiIntegrationTests
 			base.Dispose(disposing);
 			if (disposing) this.connection.Dispose();
 		}
-
 	}
 
 	private sealed class RecordingPracticeEmail : ISendPracticeReminderEmail
