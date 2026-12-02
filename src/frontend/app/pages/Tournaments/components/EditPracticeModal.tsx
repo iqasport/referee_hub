@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import { DateTime } from "luxon";
 import { PracticeViewModel, useUpdatePracticeMutation } from "../../../store/teamPracticesApi";
+import { toTimeOnlyString } from "../../../utils/dateUtils";
 
 interface EditPracticeModalProps {
   practice: PracticeViewModel;
@@ -34,7 +35,7 @@ const EditPracticeModal: React.FC<EditPracticeModalProps> = ({ practice, onClose
         teamId: practice.teamId,
         practiceId: practice.id,
         updateTeamPracticeRequest: {
-          name, description: description || null, location: location || null, date, time,
+          name, description: description || null, location: location || null, date, time: toTimeOnlyString(time),
           durationMinutes: duration, timeZone, includeFuture,
         },
       }).unwrap();
@@ -61,11 +62,14 @@ const EditPracticeModal: React.FC<EditPracticeModalProps> = ({ practice, onClose
               <input className="block w-full" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={500} />
             </label>
             <label className="block">Date
-              <input className="block w-full" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+              <input className="block w-full" type="date" lang={navigator.language} value={date} onChange={(e) => setDate(e.target.value)} required />
             </label>
-            <label className="block">Start time
-              <input className="block w-full" type="time" step={1} value={time} onChange={(e) => setTime(e.target.value)} required />
+            <label className="block" htmlFor="edit-practice-start-time">Start time
+              <input id="edit-practice-start-time" className="form-input block w-full" type="text" placeholder="HH:mm"
+                pattern="([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?" maxLength={8}
+                aria-describedby="edit-practice-time-format-help" value={time} onChange={(e) => setTime(e.target.value)} required />
             </label>
+            <p id="edit-practice-time-format-help" className="text-sm text-gray-700">Use 24-hour time, for example 14:30. Dates use your browser&apos;s regional format.</p>
             <label className="block">Duration (minutes)
               <input className="block w-full" type="number" min={1} step={1} value={duration} onChange={(e) => setDuration(Number(e.target.value))} required />
             </label>

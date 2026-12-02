@@ -876,6 +876,106 @@
 .practice-list-item { background: #fff; border: 1px solid #6b7280; border-left: 4px solid #6b7280; border-radius: 0.5rem; padding: 1rem; margin-bottom: 0.75rem; color: #1f2937; }
 .practice-list-item h3 { font-weight: 600; }
 .practice-list-label { font-weight: 600; font-size: 0.875rem; }
+
+.practice-schedule-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.practice-schedule-modal {
+  width: 100%;
+  max-width: 640px;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  border-radius: 0.8rem;
+  background: #fff;
+  color: #1f2937;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
+}
+
+.practice-schedule-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1.5rem;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.practice-schedule-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.5rem;
+  background: #e3f0ff;
+  color: #2f3f57;
+}
+
+.practice-schedule-header h3 { font-size: 1.25rem; font-weight: 700; color: #2f3f57; }
+.practice-schedule-header p { margin-top: 0.25rem; color: #4b5563; font-size: 0.875rem; }
+.practice-schedule-close { margin-left: auto; padding: 0.5rem; color: #4b5563; border-radius: 0.25rem; }
+.practice-schedule-close:hover { background: #f3f4f6; }
+.practice-schedule-close:focus-visible { outline: 2px solid #297ee2; outline-offset: 2px; }
+.practice-schedule-body { padding: 1.5rem; }
+.practice-schedule-section { min-width: 0; margin-bottom: 1.5rem; }
+.practice-schedule-section legend { margin-bottom: 0.75rem; font-weight: 700; color: #2f3f57; }
+.practice-schedule-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.practice-schedule-wide { grid-column: 1 / -1; }
+.practice-schedule-modal label { display: block; font-size: 0.875rem; font-weight: 600; }
+.practice-schedule-optional { color: #4b5563; font-weight: 400; }
+
+.practice-schedule-modal .form-input,
+.practice-schedule-modal .form-select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  margin-top: 0.375rem;
+  border: 1px solid #9ca3af;
+  border-radius: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  font-weight: 400;
+  background-color: #fff;
+}
+
+.practice-schedule-modal .form-select { padding-right: 2rem; }
+.practice-schedule-modal input:focus,
+.practice-schedule-modal select:focus { outline: 2px solid #297ee2; outline-offset: 2px; }
+.practice-schedule-help { margin-top: 0.5rem; font-size: 0.8125rem; line-height: 1.5; color: #4b5563; }
+.practice-schedule-repeat { margin-bottom: 0; padding: 1rem; border: 1px solid #dbe2ed; border-radius: 0.5rem; background: #f9fafb; }
+.practice-schedule-repeat legend { padding: 0 0.25rem; margin-bottom: 0; }
+.practice-schedule-modal .practice-schedule-repeat-toggle { display: flex; align-items: center; gap: 0.625rem; cursor: pointer; }
+.practice-schedule-repeat-end { margin-top: 1rem; }
+.practice-schedule-repeat-end .form-input { max-width: 16rem; }
+
+.practice-schedule-footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+  border-top: 1px solid #e5e7eb;
+  background: #fff;
+}
+
+.practice-schedule-footer p { color: #4b5563; font-size: 0.875rem; }
+.practice-schedule-actions { display: flex; gap: 0.5rem; }
+
+@media (max-width: 480px) {
+  .practice-schedule-header, .practice-schedule-body { padding: 1rem; }
+  .practice-schedule-fields { grid-template-columns: minmax(0, 1fr); }
+  .practice-schedule-icon { display: none; }
+  .practice-schedule-footer { flex-wrap: wrap; padding: 1rem; }
+  .practice-schedule-actions { width: 100%; justify-content: flex-end; }
+}
 .tc-event-name { color: #111827; font-size: 0.875rem; font-weight: 600; }
 .tc-event-meta { margin-top: 2px; color: #6b7280; font-size: 0.75rem; }
 

@@ -23,6 +23,7 @@ test("edits the selected and later practices using the local time", async () => 
 
   expect(screen.getByLabelText("Date")).toHaveValue("2027-03-21");
   expect(screen.getByLabelText("Start time")).toHaveValue("10:00:00");
+  fireEvent.change(screen.getByLabelText("Start time"), { target: { value: "11:15" } });
   fireEvent.change(screen.getByLabelText("Practice name"), { target: { value: "Training revised" } });
   fireEvent.change(screen.getByLabelText("Location"), { target: { value: "" } });
   fireEvent.click(screen.getByLabelText("Apply to this and later practices in the series"));
@@ -33,7 +34,7 @@ test("edits the selected and later practices using the local time", async () => 
     practiceId: "PR_1",
     updateTeamPracticeRequest: {
       name: "Training revised", description: "Drills", location: null, date: "2027-03-21",
-      time: "10:00:00", durationMinutes: 90, timeZone: "Europe/Madrid", includeFuture: true,
+      time: "11:15:00", durationMinutes: 90, timeZone: "Europe/Madrid", includeFuture: true,
     },
   });
 });

@@ -1,6 +1,10 @@
 # Team practices
 
 Team managers can schedule a practice or a weekly series of up to 52 occurrences.
+The scheduling form groups practice details, date and time, and repeat settings.
+Weekly repeats show an end-date field; leave repeats off for a single practice.
+Start times use 24-hour entry (`HH:mm`). Date pickers use the user's browser
+regional format, while dates are submitted to the API as `yyyy-MM-dd`.
 Each practice shows its time zone. Weekly scheduling preserves local start time
 across daylight-saving changes: nonexistent times move forward by the clock
 change, and ambiguous times use the earlier instant.
