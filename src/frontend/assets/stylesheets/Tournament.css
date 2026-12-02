@@ -873,7 +873,7 @@
 .tc-event-static { cursor: default; }
 .practice-list { margin: 1.5rem auto; width: 80%; }
 .practice-list h2 { font-size: 1.25rem; font-weight: 600; margin-bottom: 0.75rem; }
-.practice-list-item { background: #fff; border: 1px solid #dbe2ed; border-left: 4px solid #6b7280; border-radius: 0.5rem; padding: 1rem 1.25rem; margin-bottom: 0.75rem; color: #1f2937; }
+.practice-list-item { background: #fff; border: 1px solid #dbe2ed; border-left: 4px solid #6b7280; border-radius: 0.5rem; padding: 1rem 1.25rem; color: #1f2937; }
 .practice-list-item h3 { font-weight: 700; font-size: 1.125rem; margin-top: 0.25rem; color: #2f3f57; }
 .practice-list-label { display: inline-block; font-weight: 600; font-size: 0.75rem; padding: 0.125rem 0.5rem; background: #f3f4f6; border: 1px solid #d1d5db; border-radius: 0.25rem; }
 .practice-list-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.75rem; }
@@ -881,7 +881,7 @@
 .practice-list-heading p, .practice-item-help { font-size: 0.875rem; color: #4b5563; }
 .practice-list-count { font-size: 0.875rem; color: #4b5563; margin-left: 0.5rem; }
 .practice-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; align-items: start; }
-.practice-card-grid .practice-list-item { width: 100%; max-width: 360px; margin-bottom: 0; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08); overflow-wrap: anywhere; }
+.practice-card-grid .practice-list-item { width: 100%; max-width: 360px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08); overflow-wrap: anywhere; }
 .practice-item-header { display: flex; flex-direction: column; gap: 0.75rem; }
 .practice-item-team { color: #4b5563; font-size: 0.875rem; margin-top: 0.125rem; }
 .practice-item-time { text-align: left; font-size: 0.875rem; font-weight: 600; }
@@ -895,7 +895,6 @@
 .practice-attendance-panel { max-height: 20rem; overflow-y: auto; }
 .practice-attendance-groups section + section { margin-top: 0.75rem; }
 .practice-attendance-groups h4 { font-size: 0.875rem; margin-bottom: 0.25rem; }
-.practice-attendance-groups p { font-size: 0.8125rem; color: #4b5563; }
 .practice-attendance-groups .practice-list-label { margin-left: 0.5rem; }
 .practice-item-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 0.75rem; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid #e5e7eb; }
 .practice-response { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; font-size: 0.875rem; font-weight: 600; }
@@ -921,7 +920,6 @@
 .practice-action:hover:not(:disabled) { background: #e3f0ff; border-color: #2f3f57; }
 .practice-action:focus-visible { outline: 2px solid #297ee2; outline-offset: 2px; }
 .practice-action:disabled { opacity: 0.5; cursor: not-allowed; }
-.practice-action[aria-pressed="true"] { color: #fff; background: #2f3f57; border-color: #2f3f57; }
 .practice-response-buttons .practice-action[aria-pressed="true"][data-response="Yes"] { color: #fff; background: #15803d; border-color: #15803d; }
 .practice-response-buttons .practice-action[aria-pressed="true"][data-response="No"] { color: #fff; background: #b91c1c; border-color: #b91c1c; }
 .practice-response-buttons .practice-action[aria-pressed="true"][data-response="Maybe"] { color: #713f12; background: #fef08a; border-color: #ca8a04; }
@@ -959,9 +957,7 @@
   .practice-card-grid .practice-list-item { max-width: none; }
   .practice-list { width: calc(100% - 2rem); }
   .practice-list-item { padding: 1rem; }
-  .practice-item-header { flex-direction: column; gap: 0.5rem; }
-  .practice-item-time { text-align: left; }
-  .practice-item-actions { align-items: flex-start; flex-direction: column; }
+  .practice-item-header { gap: 0.5rem; }
   .practice-secondary-actions { width: 100%; }
 }
 

@@ -43,8 +43,9 @@ Managers can cancel one occurrence or the selected occurrence and all later
 occurrences in the same series. Canceled practices are hidden and cannot receive
 new responses or invitations; existing responses and guest records are retained.
 
-The editing dialog uses the same grouped fields, bordered controls and sticky
-footer as scheduling. Managers choose one occurrence, this and later
+The editing and scheduling dialogs share a form shell and date/time controls,
+keeping their grouped fields, bordered controls and sticky footer consistent.
+Managers choose one occurrence, this and later
 occurrences, or all non-cancelled occurrences in that series (including earlier
 and past dates). Series edits preserve the existing gaps between local practice
 dates relative to the selected occurrence, as well as each occurrence's responses
