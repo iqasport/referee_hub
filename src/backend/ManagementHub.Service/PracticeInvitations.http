@@ -1,0 +1,23 @@
+@baseUrl = http://localhost:5000
+@teamId = TM_1
+@practiceId = PR_REPLACE_WITH_PRACTICE_ID
+@token = REPLACE_WITH_TOKEN_FROM_RESPONSE
+
+### As a signed-in team manager, create an invitation to one upcoming practice
+POST {{baseUrl}}/api/v2/teams/{{teamId}}/practices/{{practiceId}}/invitation-link
+
+### As a signed-in guest, accept the invitation
+POST {{baseUrl}}/api/v2/practices/join
+Content-Type: application/json
+
+{
+  "token": "{{token}}"
+}
+
+### Invalid invitation returns 400
+POST {{baseUrl}}/api/v2/practices/join
+Content-Type: application/json
+
+{
+  "token": "invalid"
+}

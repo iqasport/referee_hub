@@ -104,6 +104,7 @@ public partial class Program
 		services.AddHttpContextAccessor();
 		services.AddScoped<ICurrentUserGetter, CurrentUserGetter>();
 		services.AddScoped<IUserContextAccessor, UserContextAccessor>();
+		services.AddScoped<IPracticeInvitationProtector, PracticeInvitationProtector>();
 		services.AddScoped<IRefereeContextAccessor, RefereeContextAccessor>();
 
 		services.AddPaymentServices();

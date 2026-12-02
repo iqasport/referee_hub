@@ -9,6 +9,7 @@ using ManagementHub.Models.Domain.User;
 using ManagementHub.Models.Enums;
 using ManagementHub.Service.Authorization;
 using ManagementHub.Service.Contexts;
+using ManagementHub.Service.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -29,6 +30,7 @@ public sealed class TeamPracticesController : ControllerBase
 	private readonly IUpdateTeamPracticeCommand updatePractice;
 	private readonly IUpdatePracticeReminderCommand updateReminder;
 	private readonly IUserContextAccessor currentUser;
+	private readonly IPracticeInvitationProtector invitations;
 
 	public TeamPracticesController(
 		ITeamPracticeContextProvider practices,
@@ -38,7 +40,8 @@ public sealed class TeamPracticesController : ControllerBase
 		ICancelTeamPracticeCommand cancelPractice,
 		IUpdateTeamPracticeCommand updatePractice,
 		IUpdatePracticeReminderCommand updateReminder,
-		IUserContextAccessor currentUser)
+		IUserContextAccessor currentUser,
+		IPracticeInvitationProtector invitations)
 	{
 		this.practices = practices;
 		this.createPractice = createPractice;
@@ -48,6 +51,7 @@ public sealed class TeamPracticesController : ControllerBase
 		this.updatePractice = updatePractice;
 		this.updateReminder = updateReminder;
 		this.currentUser = currentUser;
+		this.invitations = invitations;
 	}
 
 	/// <summary>List the practices visible to the current user.</summary>
@@ -136,6 +140,45 @@ public sealed class TeamPracticesController : ControllerBase
 			IInvitePracticeGuestCommand.Outcome.AlreadyInvited => this.Conflict("This user is already invited to this practice."),
 			_ => throw new InvalidOperationException("Unknown practice invitation outcome."),
 		};
+	}
+
+	/// <summary>Create a shareable guest invitation that expires when this practice starts.</summary>
+	[HttpPost("teams/{teamId}/practices/{practiceId}/invitation-link")]
+	[Authorize(AuthorizationPolicies.TeamManagerPolicy)]
+	[Tags("PracticeInvitation")]
+	[ProducesResponseType(typeof(PracticeInvitationLinkResponse), StatusCodes.Status200OK)]
+	[ProducesResponseType(StatusCodes.Status404NotFound)]
+	public async Task<ActionResult<PracticeInvitationLinkResponse>> CreatePracticeInvitationLink(
+		[FromRoute] TeamIdentifier teamId, [FromRoute] PracticeIdentifier practiceId, CancellationToken cancellationToken)
+	{
+		var user = await this.currentUser.GetCurrentUserContextAsync();
+		var visible = await this.practices.GetVisibleAsync(user.UserId, practiceId, cancellationToken);
+		var practice = visible.SingleOrDefault(item => item.TeamId.Equals(teamId) && item.IsManager && item.StartsAt > DateTimeOffset.UtcNow);
+		if (practice is null) return this.NotFound();
+		var token = this.invitations.Create(new PracticeInvitation(teamId, practiceId, user.UserId), practice.StartsAt);
+		return this.Ok(new PracticeInvitationLinkResponse(token, practice.StartsAt));
+	}
+
+	/// <summary>Join one upcoming practice using a shareable invitation.</summary>
+	[HttpPost("practices/join")]
+	[Tags("Practice")]
+	[ProducesResponseType(typeof(PracticeViewModel), StatusCodes.Status200OK)]
+	[ProducesResponseType(StatusCodes.Status400BadRequest)]
+	[ProducesResponseType(StatusCodes.Status404NotFound)]
+	public async Task<ActionResult<PracticeViewModel>> JoinPractice(
+		[FromBody] JoinPracticeRequest request, CancellationToken cancellationToken)
+	{
+		if (!this.invitations.TryRead(request.Token, out var invitation) || invitation is null)
+			return this.BadRequest("The invitation is invalid or expired.");
+		var user = await this.currentUser.GetCurrentUserContextAsync();
+		var outcome = await this.inviteGuest.ExecuteAsync(
+			invitation.TeamId, invitation.PracticeId, invitation.ManagerId, user.UserId, cancellationToken);
+		if (outcome is IInvitePracticeGuestCommand.Outcome.Forbidden or IInvitePracticeGuestCommand.Outcome.NotFound)
+			return this.NotFound("The invitation is no longer available.");
+		if (outcome is not (IInvitePracticeGuestCommand.Outcome.Success or IInvitePracticeGuestCommand.Outcome.AlreadyMember or IInvitePracticeGuestCommand.Outcome.AlreadyInvited))
+			throw new InvalidOperationException("Unknown practice invitation outcome.");
+		var visible = await this.practices.GetVisibleAsync(user.UserId, invitation.PracticeId, cancellationToken);
+		return visible.Count == 0 ? this.NotFound() : this.Ok(PracticeViewModel.FromPractice(visible[0]));
 	}
 
 	/// <summary>List the responses for one practice managed by the current user.</summary>
@@ -241,6 +284,16 @@ public sealed class TeamPracticesController : ControllerBase
 		return !TimeZoneInfo.TryConvertWindowsIdToIanaId(zone.Id, out var ianaId) ||
 			TimeZoneInfo.TryFindSystemTimeZoneById(ianaId, out zone);
 	}
+}
+
+/// <summary>A shareable token limited to one practice and its original start time.</summary>
+public sealed record PracticeInvitationLinkResponse(string Token, DateTimeOffset ExpiresAt);
+
+/// <summary>Accept a shareable practice invitation as the signed-in user.</summary>
+public sealed record JoinPracticeRequest
+{
+	[Required, MaxLength(2048)]
+	public required string Token { get; init; }
 }
 
 /// <summary>Details used to schedule one practice or a weekly series.</summary>

@@ -200,7 +200,6 @@ const Tournament = () => {
         <TournamentCalendar tournaments={calendarTournaments} practices={calendarPractices} />
       ) : (
         <>
-          <PracticeList practices={filteredPractices} cacheScope={cacheScope} />
           <TournamentList
             isLoading={isLoading}
             isError={isError}
@@ -210,6 +209,7 @@ const Tournament = () => {
             totalCount={totalCount}
             onPageChange={handlePageChange}
           />
+          <PracticeList key={JSON.stringify([cacheScope, searchTerm, typeFilter, showOlderTournaments])} practices={filteredPractices} cacheScope={cacheScope} />
         </>
       )}
     </>

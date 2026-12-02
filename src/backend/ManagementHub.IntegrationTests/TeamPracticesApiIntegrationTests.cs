@@ -13,6 +13,7 @@ using ManagementHub.Models.Data;
 using ManagementHub.Models.Domain.Notification;
 using ManagementHub.Models.Domain.User;
 using ManagementHub.Service;
+using ManagementHub.Service.Areas.Teams;
 using ManagementHub.Service.Services;
 using ManagementHub.Storage;
 using Microsoft.Data.Sqlite;
@@ -28,6 +29,73 @@ namespace ManagementHub.IntegrationTests;
 
 public class TeamPracticesApiIntegrationTests
 {
+	[Fact]
+	public async Task InvitationLinks_JoinOnlyOnePracticeAndRejectInvalidOrCancelledInvitations()
+	{
+		using var factory = new PracticeWebApplicationFactory();
+		using var manager = factory.CreateClient();
+		using var guest = factory.CreateClient();
+		using var anonymous = factory.CreateClient();
+		await AuthenticationHelper.AuthenticateAsAsync(manager, "team_manager@example.com", "password");
+		await AuthenticationHelper.AuthenticateAsAsync(guest, "ngb_admin@example.com", "password");
+		var create = await manager.PostAsJsonAsync("/api/v2/teams/TM_1/practices", new
+		{
+			name = "Linked practice", date = "2027-03-21", time = "10:00:00", durationMinutes = 90,
+			timeZone = "Europe/Madrid", repeatUntil = "2027-03-28"
+		});
+		var ids = (await create.Content.ReadFromJsonAsync<string[]>())!;
+		var linkUrl = $"/api/v2/teams/TM_1/practices/{ids[0]}/invitation-link";
+		Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsync(linkUrl, null)).StatusCode);
+		Assert.Equal(HttpStatusCode.Forbidden, (await guest.PostAsync(linkUrl, null)).StatusCode);
+		Assert.Equal(HttpStatusCode.Forbidden, (await manager.PostAsync($"/api/v2/teams/TM_2/practices/{ids[0]}/invitation-link", null)).StatusCode);
+		var response = await manager.PostAsync(linkUrl, null);
+		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+		var link = (await response.Content.ReadFromJsonAsync<PracticeInvitationLinkResponse>())!;
+		Assert.Equal(HttpStatusCode.NotFound, (await guest.GetAsync($"/api/v2/practices/{ids[0]}")).StatusCode);
+		var request = new { token = link.Token };
+		Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsJsonAsync("/api/v2/practices/join", request)).StatusCode);
+		Assert.Equal(HttpStatusCode.BadRequest, (await guest.PostAsJsonAsync("/api/v2/practices/join", new { token = "invalid" })).StatusCode);
+		var joined = await guest.PostAsJsonAsync("/api/v2/practices/join", request);
+		Assert.Equal(HttpStatusCode.OK, joined.StatusCode);
+		var practice = await joined.Content.ReadFromJsonAsync<JsonElement>();
+		Assert.True(practice.GetProperty("isGuest").GetBoolean());
+		Assert.Equal(ids[0], practice.GetProperty("id").GetString());
+		Assert.Equal(HttpStatusCode.OK, (await guest.PostAsJsonAsync("/api/v2/practices/join", request)).StatusCode);
+		Assert.Equal(HttpStatusCode.NotFound, (await guest.GetAsync($"/api/v2/practices/{ids[1]}")).StatusCode);
+		using var scope = factory.Services.CreateScope();
+		var db = scope.ServiceProvider.GetRequiredService<ManagementHubDbContext>();
+		Assert.Equal(1, await db.TeamPracticeGuests.CountAsync());
+		Assert.Equal(HttpStatusCode.NoContent, (await manager.DeleteAsync($"/api/v2/teams/TM_1/practices/{ids[0]}")).StatusCode);
+		Assert.Equal(HttpStatusCode.NotFound, (await guest.PostAsJsonAsync("/api/v2/practices/join", request)).StatusCode);
+	}
+
+	[Fact]
+	public async Task InvitationLinks_RejectExpiredTokensAndRevokedManagers()
+	{
+		using var factory = new PracticeWebApplicationFactory();
+		using var manager = factory.CreateClient();
+		using var guest = factory.CreateClient();
+		await AuthenticationHelper.AuthenticateAsAsync(manager, "team_manager@example.com", "password");
+		await AuthenticationHelper.AuthenticateAsAsync(guest, "ngb_admin@example.com", "password");
+		var create = await manager.PostAsJsonAsync("/api/v2/teams/TM_1/practices", new
+		{
+			name = "Practice", date = "2027-03-21", time = "10:00:00", durationMinutes = 90, timeZone = "Europe/Madrid"
+		});
+		var id = (await create.Content.ReadFromJsonAsync<string[]>())![0];
+		var response = await manager.PostAsync($"/api/v2/teams/TM_1/practices/{id}/invitation-link", null);
+		var link = (await response.Content.ReadFromJsonAsync<PracticeInvitationLinkResponse>())!;
+		using var scope = factory.Services.CreateScope();
+		var protector = scope.ServiceProvider.GetRequiredService<IPracticeInvitationProtector>();
+		Assert.True(protector.TryRead(link.Token, out var invitation));
+		var expired = protector.Create(invitation!, DateTimeOffset.UtcNow.AddMinutes(-1));
+		Assert.Equal(HttpStatusCode.BadRequest, (await guest.PostAsJsonAsync("/api/v2/practices/join", new { token = expired })).StatusCode);
+		var db = scope.ServiceProvider.GetRequiredService<ManagementHubDbContext>();
+		db.TeamManagers.RemoveRange(await db.TeamManagers.Where(item => item.TeamId == 1).ToListAsync());
+		await db.SaveChangesAsync();
+		Assert.Equal(HttpStatusCode.NotFound, (await guest.PostAsJsonAsync("/api/v2/practices/join", new { token = link.Token })).StatusCode);
+		Assert.Equal(0, await db.TeamPracticeGuests.CountAsync());
+	}
+
 	[Fact]
 	public async Task Reminders_ContinuePastFailedBatch()
 	{

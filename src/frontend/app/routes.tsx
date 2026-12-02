@@ -8,7 +8,7 @@ import NotificationCenter from "./components/NotificationCenter/NotificationCent
 import Loader from "./components/Loader";
 import { getDefaultRedirect } from "./routeUtils";
 
-const PUBLIC_ROUTE_PATTERNS = [/^\/privacy\/?$/, /^\/tournaments\/?$/, /^\/tournaments\/[^/]+\/?$/];
+const PUBLIC_ROUTE_PATTERNS = [/^\/privacy\/?$/, /^\/tournaments\/?$/, /^\/tournaments\/[^/]+\/?$/, /^\/practice-invitation\/?$/];
 
 function getErrorStatus(error: unknown): number | undefined {
   if (!error || typeof error !== "object") {
@@ -31,6 +31,7 @@ const Tournament = lazy(() => import("./pages/Tournaments"));
 const TournamentDetails = lazy(() => import("./pages/Tournaments/TournamentId"));
 const TeamView = lazy(() => import("./pages/TeamView"));
 const TeamManagement = lazy(() => import("./pages/TeamManagement"));
+const PracticeInvitation = lazy(() => import("./pages/Tournaments/PracticeInvitation"));
 
 const isConcreteNgbId = (ngb: unknown): ngb is string => typeof ngb === "string" && ngb.length > 0 && ngb !== "ANY";
 type UserRole = { roleType?: string };
@@ -82,7 +83,7 @@ const AppContent = () => {
             <p className="flex-shrink mx-8">Management Hub</p>
             {shouldShowSignInButton && (
               <a
-                href="/sign_in"
+                href={window.location.pathname === "/practice-invitation" ? `/sign_in?returnUrl=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}` : "/sign_in"}
                 className="inline-flex items-center px-4 py-2 mr-4 text-sm font-semibold rounded bg-white text-navy-blue hover:bg-gray-100"
               >
                 Sign In
@@ -111,6 +112,7 @@ const AppContent = () => {
             <Route path="/import/:importScope/:scopeId" element={<ImportWizard />} />
             <Route path="/referees/:refereeId/tests" element={<RefereeTests />} />
             <Route path="/tournaments" element={<Tournament />} />
+            <Route path="/practice-invitation" element={<PracticeInvitation />} />
             <Route path="/tournaments/:tournamentId" element={<TournamentDetails />} />
             <Route path="/teams/:teamId" element={<TeamView />} />
             <Route path="/teams/:teamId/manage" element={<TeamManagement />} />

@@ -26,8 +26,22 @@ public sealed class InvitePracticeGuestCommand : IInvitePracticeGuestCommand
 		this.transactionProvider = transactionProvider;
 	}
 
-	public async Task<IInvitePracticeGuestCommand.Outcome> ExecuteAsync(
+	public Task<IInvitePracticeGuestCommand.Outcome> ExecuteAsync(
 		TeamIdentifier teamId, PracticeIdentifier practiceId, UserIdentifier managerId, Email guestEmail, CancellationToken cancellationToken)
+	{
+		var email = guestEmail.Value;
+		var users = this.dbContext.Users.AsNoTracking().Where(user => user.Email.ToLower() == email);
+		return this.ExecuteCoreAsync(teamId, practiceId, managerId, users, false, cancellationToken);
+	}
+
+	public Task<IInvitePracticeGuestCommand.Outcome> ExecuteAsync(
+		TeamIdentifier teamId, PracticeIdentifier practiceId, UserIdentifier managerId, UserIdentifier guestId, CancellationToken cancellationToken)
+		=> this.ExecuteCoreAsync(teamId, practiceId, managerId,
+			this.dbContext.Users.AsNoTracking().WithIdentifier(guestId), true, cancellationToken);
+
+	private async Task<IInvitePracticeGuestCommand.Outcome> ExecuteCoreAsync(
+		TeamIdentifier teamId, PracticeIdentifier practiceId, UserIdentifier managerId,
+		IQueryable<Models.Data.User> users, bool requireUpcoming, CancellationToken cancellationToken)
 	{
 		return await this.dbContext.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
 		{
@@ -39,14 +53,14 @@ public sealed class InvitePracticeGuestCommand : IInvitePracticeGuestCommand
 			if (!managerDbId.HasValue) return IInvitePracticeGuestCommand.Outcome.Forbidden;
 
 			var practiceUniqueId = practiceId.ToString();
+			var now = DateTime.UtcNow;
 			var practiceDbId = await this.dbContext.TeamPractices.AsNoTracking()
 				.Where(practice => practice.UniqueId == practiceUniqueId && practice.Series.TeamId == teamId.Id && practice.CancelledAt == null)
+				.Where(practice => !requireUpcoming || practice.StartsAt > now)
 				.Select(practice => (long?)practice.Id).SingleOrDefaultAsync(cancellationToken);
 			if (!practiceDbId.HasValue) return IInvitePracticeGuestCommand.Outcome.NotFound;
 
-			var email = guestEmail.Value;
-			var guest = await this.dbContext.Users.AsNoTracking()
-				.Where(user => user.Email.ToLower() == email)
+			var guest = await users
 				.Select(user => new { user.Id, user.UniqueId }).SingleOrDefaultAsync(cancellationToken);
 			if (guest is null) return IInvitePracticeGuestCommand.Outcome.NotFound;
 

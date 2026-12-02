@@ -4,5 +4,5 @@ module.exports = {
   ...config,
   outputFile: './app/store/teamPracticesApi.ts',
   exportName: 'teamPracticesApi',
-  filterEndpoints: (_, definition) => definition.operation.tags?.includes('Practice') === true,
+  filterEndpoints: (_, definition) => definition.operation.tags?.some(tag => tag.startsWith('Practice')) === true,
 };

@@ -53,7 +53,8 @@ describe("Events practices", () => {
   test("shows labeled guest practices and their time zone in list and calendar", () => {
     render(<Tournament />);
     expect(screen.getByText("Practice · Guest")).toBeInTheDocument();
-    expect(screen.getByText(/2026-12-31 16:30.*America\/Los_Angeles/)).toBeInTheDocument();
+    expect(screen.getByText("16:30 – 18:00")).toBeInTheDocument();
+    expect(screen.getByText("America/Los_Angeles")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Calendar view" }));
     expect(screen.getByText("Practice: Training")).toHaveClass("tc-practice-chip");
@@ -73,5 +74,25 @@ describe("Events practices", () => {
       { skip: true, refetchOnMountOrArgChange: true }
     );
     expect(screen.queryByText("Training")).not.toBeInTheDocument();
+  });
+
+  test("keeps every practice in the calendar when the list is paged", () => {
+    mockPractices.mockReturnValue({
+      currentData: Array.from({ length: 6 }, (_, index) => ({ ...practice, id: `PR_${index}`, name: `Training ${index}` })),
+      isError: false,
+    });
+    render(<Tournament />);
+    expect(screen.getAllByRole("article")).toHaveLength(5);
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("article")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Calendar view" }));
+    expect(screen.getByRole("button", { name: "December 31: 6 event(s)" })).toBeInTheDocument();
+  });
+
+  test("places practices after the tournament list", () => {
+    render(<Tournament />);
+    const tournaments = screen.getByText("No tournaments available.");
+    const practices = screen.getByRole("region", { name: "Practices" });
+    expect(tournaments.compareDocumentPosition(practices) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
   });
 });

@@ -1,7 +1,10 @@
 import React, { useState } from "react";
 import { DateTime } from "luxon";
+import { faBell, faChevronDown, faMapMarkerAlt } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import EditPracticeModal from "./EditPracticeModal";
 import PracticeReminderForm from "./PracticeReminderForm";
+import PracticeInviteLink from "./PracticeInviteLink";
 import {
   PracticeResponse,
   PracticeViewModel,
@@ -16,12 +19,14 @@ interface PracticeListProps {
   cacheScope: string;
 }
 
-const PracticeAttendance: React.FC<{ practice: PracticeViewModel; cacheScope: string }> = ({ practice, cacheScope }) => {
+const PracticeAttendance: React.FC<{ practice: PracticeViewModel; cacheScope: string }> = ({
+  practice,
+  cacheScope,
+}) => {
   const args = { teamId: practice.teamId, practiceId: practice.id, cacheScope };
-  const { currentData, isFetching, isError } = useGetPracticeAttendanceQuery(
-    args,
-    { refetchOnMountOrArgChange: true }
-  );
+  const { currentData, isFetching, isError } = useGetPracticeAttendanceQuery(args, {
+    refetchOnMountOrArgChange: true,
+  });
   if (isFetching) return <div role="status">Loading attendance...</div>;
   if (isError) return <div role="alert">Could not load attendance.</div>;
   if (!currentData) return null;
@@ -38,7 +43,10 @@ const PracticeAttendance: React.FC<{ practice: PracticeViewModel; cacheScope: st
   );
 };
 
-const PracticeItem: React.FC<{ practice: PracticeViewModel; cacheScope: string }> = ({ practice, cacheScope }) => {
+const PracticeItem: React.FC<{ practice: PracticeViewModel; cacheScope: string }> = ({
+  practice,
+  cacheScope,
+}) => {
   const [updateResponse, { isLoading: isResponding }] = useUpdatePracticeResponseMutation();
   const [inviteGuest, { isLoading: isInviting }] = useInvitePracticeGuestMutation();
   const [cancelPractice, { isLoading: isCancelling }] = useCancelPracticeMutation();
@@ -49,13 +57,17 @@ const PracticeItem: React.FC<{ practice: PracticeViewModel; cacheScope: string }
   const [editing, setEditing] = useState(false);
   const [showReminder, setShowReminder] = useState(false);
   const [cancelError, setCancelError] = useState(false);
+  const [showManagement, setShowManagement] = useState(false);
   const start = DateTime.fromISO(practice.startsAt, { setZone: true }).setZone(practice.timeZone);
   const end = DateTime.fromISO(practice.endsAt, { setZone: true }).setZone(practice.timeZone);
 
   const respond = async (response: PracticeResponse) => {
     setResponseError(false);
     try {
-      await updateResponse({ practiceId: practice.id, updatePracticeResponseRequest: { response } }).unwrap();
+      await updateResponse({
+        practiceId: practice.id,
+        updatePracticeResponseRequest: { response },
+      }).unwrap();
     } catch {
       setResponseError(true);
     }
@@ -84,7 +96,11 @@ const PracticeItem: React.FC<{ practice: PracticeViewModel; cacheScope: string }
     if (!window.confirm(message)) return;
     setCancelError(false);
     try {
-      await cancelPractice({ teamId: practice.teamId, practiceId: practice.id, includeFuture }).unwrap();
+      await cancelPractice({
+        teamId: practice.teamId,
+        practiceId: practice.id,
+        includeFuture,
+      }).unwrap();
     } catch {
       setCancelError(true);
     }
@@ -92,64 +108,224 @@ const PracticeItem: React.FC<{ practice: PracticeViewModel; cacheScope: string }
 
   return (
     <article className="practice-list-item">
-      <div className="practice-list-label">Practice{practice.isGuest && " · Guest"}</div>
-      <h3>{practice.name}</h3>
-      <div>{practice.teamName}</div>
-      {start.isValid && end.isValid ? (
-        <div>{start.toFormat("yyyy-MM-dd HH:mm")} – {end.toFormat("yyyy-MM-dd HH:mm")} ({practice.timeZone})</div>
-      ) : (
-        <div role="alert">Practice time or time zone is invalid.</div>
+      <header className="practice-item-header">
+        <div>
+          <span className="practice-list-label">Practice{practice.isGuest && " · Guest"}</span>
+          <h3>{practice.name}</h3>
+          <p className="practice-item-team">{practice.teamName}</p>
+        </div>
+        <div className="practice-item-time">
+          {start.isValid && end.isValid ? (
+            <>
+              <div>
+                {start.setLocale(navigator.language).toLocaleString({
+                  weekday: "short",
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                })}
+              </div>
+              <div>
+                {start.toFormat("HH:mm")} –{" "}
+                {start.hasSame(end, "day")
+                  ? end.toFormat("HH:mm")
+                  : end.setLocale(navigator.language).toLocaleString(DateTime.DATE_SHORT) +
+                    " " +
+                    end.toFormat("HH:mm")}
+              </div>
+              <span className="practice-item-zone">{practice.timeZone}</span>
+            </>
+          ) : (
+            <div role="alert">Practice time or time zone is invalid.</div>
+          )}
+        </div>
+      </header>
+      {practice.location && (
+        <p className="practice-item-location">
+          <FontAwesomeIcon icon={faMapMarkerAlt} aria-hidden="true" /> {practice.location}
+        </p>
       )}
-      {practice.location && <div>{practice.location}</div>}
-      <div role="group" aria-label={`Response to ${practice.name}`}>
-        <span>Your response: {practice.response || "Not answered"} </span>
-        {(["Yes", "No", "Maybe"] as PracticeResponse[]).map((response) => (
-          <button key={response} type="button" disabled={isResponding}
-            aria-pressed={practice.response === response} onClick={() => respond(response)}>
-            {response}
-          </button>
-        ))}
-      </div>
-      {responseError && <div role="alert">Could not save your response. Please try again.</div>}
-      <button type="button" aria-expanded={showReminder} onClick={() => setShowReminder(!showReminder)}>
-        {showReminder ? "Hide reminder" : "Set reminder"}
-      </button>
-      {showReminder && <PracticeReminderForm practice={practice} />}
-      {practice.isManager && (
-        <>
-          <button type="button" onClick={() => setEditing(true)}>Edit practice</button>
-          {editing && <EditPracticeModal practice={practice} onClose={() => setEditing(false)} />}
-          <button type="button" aria-expanded={showAttendance} onClick={() => setShowAttendance(!showAttendance)}>
-            {showAttendance ? "Hide attendance" : "Show attendance"}
-          </button>
-          {showAttendance && <PracticeAttendance practice={practice} cacheScope={cacheScope} />}
-          <div>
-            <button type="button" disabled={isCancelling} onClick={() => cancel(false)}>Cancel this practice</button>
-            <button type="button" disabled={isCancelling} onClick={() => cancel(true)}>Cancel this and later practices</button>
-            {cancelError && <div role="alert">Could not cancel practice. Please try again.</div>}
+      <div className="practice-item-actions">
+        <div className="practice-response" role="group" aria-label={`Response to ${practice.name}`}>
+          <span>
+            Going?{" "}
+            <span className="practice-response-status">{practice.response || "Not answered"}</span>
+          </span>
+          <div className="practice-response-buttons">
+            {(["Yes", "No", "Maybe"] as PracticeResponse[]).map((response) => (
+              <button
+                className="practice-action"
+                key={response}
+                type="button"
+                disabled={isResponding}
+                aria-pressed={practice.response === response}
+                onClick={() => respond(response)}
+              >
+                {response}
+              </button>
+            ))}
           </div>
-          <form onSubmit={invite}>
+        </div>
+        <div className="practice-secondary-actions">
+          <button
+            className="practice-action"
+            type="button"
+            aria-expanded={showReminder}
+            aria-controls={`practice-reminder-${practice.id}`}
+            onClick={() => setShowReminder(!showReminder)}
+          >
+            <FontAwesomeIcon icon={faBell} aria-hidden="true" />{" "}
+            {showReminder ? "Hide reminder" : "Set reminder"}
+          </button>
+          {practice.isManager && (
+            <button
+              className="practice-action"
+              type="button"
+              aria-expanded={showManagement}
+              aria-controls={`practice-management-${practice.id}`}
+              onClick={() => setShowManagement(!showManagement)}
+            >
+              Manage practice <FontAwesomeIcon icon={faChevronDown} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      </div>
+      {responseError && (
+        <div role="alert" className="practice-item-error">
+          Could not save your response. Please try again.
+        </div>
+      )}
+      {showReminder && (
+        <div id={`practice-reminder-${practice.id}`} className="practice-item-panel">
+          <PracticeReminderForm practice={practice} />
+        </div>
+      )}
+      {practice.isManager && showManagement && (
+        <div id={`practice-management-${practice.id}`} className="practice-item-panel">
+          <h4>Manage this practice</h4>
+          <div className="practice-management-actions">
+            <button className="practice-action" type="button" onClick={() => setEditing(true)}>
+              Edit practice
+            </button>
+            {editing && <EditPracticeModal practice={practice} onClose={() => setEditing(false)} />}
+            <button
+              className="practice-action"
+              type="button"
+              aria-expanded={showAttendance}
+              onClick={() => setShowAttendance(!showAttendance)}
+            >
+              {showAttendance ? "Hide attendance" : "Show attendance"}
+            </button>
+          </div>
+          {showAttendance && <PracticeAttendance practice={practice} cacheScope={cacheScope} />}
+          <PracticeInviteLink practice={practice} />
+          <form className="practice-guest-form" onSubmit={invite}>
             <label>
               Invite a guest by email
-              <input type="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
+              <input
+                className="form-input"
+                type="email"
+                placeholder="player@example.com"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
             </label>
-            <button type="submit" disabled={isInviting}>Add guest</button>
+            <button className="practice-action" type="submit" disabled={isInviting}>
+              {isInviting ? "Adding..." : "Add guest"}
+            </button>
+            <p className="practice-item-help">
+              Guests need a Hub account. This invitation applies only to this practice.
+            </p>
             {inviteStatus === "success" && <div role="status">Guest added to this practice.</div>}
-            {inviteStatus === "error" && <div role="alert">Could not add guest. Check the email and try again.</div>}
+            {inviteStatus === "error" && (
+              <div role="alert">Could not add guest. Check the email and try again.</div>
+            )}
           </form>
-        </>
+          <div className="practice-cancel-actions">
+            <button
+              className="practice-action practice-action-danger"
+              type="button"
+              disabled={isCancelling}
+              onClick={() => cancel(false)}
+            >
+              Cancel this practice
+            </button>
+            <button
+              className="practice-action practice-action-danger"
+              type="button"
+              disabled={isCancelling}
+              onClick={() => cancel(true)}
+            >
+              Cancel this and later practices
+            </button>
+          </div>
+          {cancelError && (
+            <div role="alert" className="practice-item-error">
+              Could not cancel practice. Please try again.
+            </div>
+          )}
+        </div>
       )}
     </article>
   );
 };
 
 const PracticeList: React.FC<PracticeListProps> = ({ practices, cacheScope }) => {
+  const [page, setPage] = useState(1);
   if (practices.length === 0) return null;
+  const pageSize = 5;
+  const pageCount = Math.ceil(practices.length / pageSize);
+  const currentPage = Math.min(page, pageCount);
+  const firstIndex = (currentPage - 1) * pageSize;
+  const visiblePractices = practices.slice(firstIndex, firstIndex + pageSize);
 
   return (
     <section className="practice-list" aria-label="Practices">
-      <h2>Practices</h2>
-      {practices.map((practice) => <PracticeItem key={`${cacheScope}-${practice.id}`} practice={practice} cacheScope={cacheScope} />)}
+      <div className="practice-list-heading">
+        <h2>
+          Practices <span className="practice-list-count">{practices.length}</span>
+        </h2>
+        <p>Five per page. Use Calendar view to see the full schedule.</p>
+      </div>
+      <div className="practice-card-grid">
+        {visiblePractices.map((practice) => (
+          <PracticeItem
+            key={`${cacheScope}-${practice.id}`}
+            practice={practice}
+            cacheScope={cacheScope}
+          />
+        ))}
+      </div>
+      {pageCount > 1 && (
+        <nav className="practice-pagination" aria-label="Practice pages">
+          <p role="status">
+            Showing {firstIndex + 1}–{Math.min(firstIndex + pageSize, practices.length)} of{" "}
+            {practices.length} practices
+          </p>
+          <div className="practice-pagination-actions">
+            <button
+              className="practice-action"
+              type="button"
+              disabled={currentPage === 1}
+              onClick={() => setPage(currentPage - 1)}
+            >
+              Previous
+            </button>
+            <span>
+              Page {currentPage} of {pageCount}
+            </span>
+            <button
+              className="practice-action"
+              type="button"
+              disabled={currentPage === pageCount}
+              onClick={() => setPage(currentPage + 1)}
+            >
+              Next
+            </button>
+          </div>
+        </nav>
+      )}
     </section>
   );
 };

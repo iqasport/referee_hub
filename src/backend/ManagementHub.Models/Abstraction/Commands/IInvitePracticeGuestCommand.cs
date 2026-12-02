@@ -20,4 +20,7 @@ public interface IInvitePracticeGuestCommand
 
 	Task<Outcome> ExecuteAsync(
 		TeamIdentifier teamId, PracticeIdentifier practiceId, UserIdentifier managerId, Email guestEmail, CancellationToken cancellationToken);
+
+	Task<Outcome> ExecuteAsync(
+		TeamIdentifier teamId, PracticeIdentifier practiceId, UserIdentifier managerId, UserIdentifier guestId, CancellationToken cancellationToken);
 }

@@ -6,5 +6,5 @@ module.exports = {
   exportName: 'serviceApi',
   hooks: true, // generate react hooks
   tag: true, // generate cache invalidation tags (Swashbuckle creates a tag per controller)
-  filterEndpoints: (_, definition) => !definition.operation.tags?.includes('Practice'),
+  filterEndpoints: (_, definition) => !definition.operation.tags?.some(tag => tag.startsWith('Practice')),
 }

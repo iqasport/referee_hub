@@ -1,5 +1,5 @@
 import { baseApi as api } from "./baseApi";
-export const addTagTypes = ["Practice"] as const;
+export const addTagTypes = ["Practice", "PracticeInvitation"] as const;
 const injectedRtkApi = api
   .enhanceEndpoints({
     addTagTypes,
@@ -47,6 +47,14 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["Practice"],
       }),
+      joinPractice: build.mutation<JoinPracticeApiResponse, JoinPracticeApiArg>({
+        query: (queryArg) => ({
+          url: `/api/v2/practices/join`,
+          method: "POST",
+          body: queryArg.joinPracticeRequest,
+        }),
+        invalidatesTags: ["Practice"],
+      }),
       getPracticeAttendance: build.query<
         GetPracticeAttendanceApiResponse,
         GetPracticeAttendanceApiArg
@@ -80,6 +88,16 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ["Practice"],
       }),
+      createPracticeInvitationLink: build.mutation<
+        CreatePracticeInvitationLinkApiResponse,
+        CreatePracticeInvitationLinkApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/v2/teams/${queryArg.teamId}/practices/${queryArg.practiceId}/invitation-link`,
+          method: "POST",
+        }),
+        invalidatesTags: ["PracticeInvitation"],
+      }),
     }),
     overrideExisting: false,
   });
@@ -106,6 +124,10 @@ export type InvitePracticeGuestApiArg = {
   practiceId: string;
   invitePracticeGuestRequest: InvitePracticeGuestRequest;
 };
+export type JoinPracticeApiResponse = /** status 200 Success */ PracticeViewModel;
+export type JoinPracticeApiArg = {
+  joinPracticeRequest: JoinPracticeRequest;
+};
 export type GetPracticeAttendanceApiResponse =
   /** status 200 Success */ PracticeAttendeeViewModel[];
 export type GetPracticeAttendanceApiArg = {
@@ -128,6 +150,12 @@ export type CreatePracticesApiResponse = /** status 201 Created */ string[];
 export type CreatePracticesApiArg = {
   teamId: string;
   createTeamPracticeRequest: CreateTeamPracticeRequest;
+};
+export type CreatePracticeInvitationLinkApiResponse =
+  /** status 200 Success */ PracticeInvitationLinkResponse;
+export type CreatePracticeInvitationLinkApiArg = {
+  teamId: string;
+  practiceId: string;
 };
 export type PracticeResponse = "Yes" | "No" | "Maybe";
 export type PracticeViewModel = {
@@ -166,6 +194,9 @@ export type UpdatePracticeReminderRequest = {
 export type InvitePracticeGuestRequest = {
   email: string;
 };
+export type JoinPracticeRequest = {
+  token: string;
+};
 export type PracticeAttendeeViewModel = {
   userId: string;
   firstName?: string | null;
@@ -193,14 +224,20 @@ export type CreateTeamPracticeRequest = {
   timeZone: string;
   repeatUntil?: string | null;
 };
+export type PracticeInvitationLinkResponse = {
+  token?: string | null;
+  expiresAt?: string;
+};
 export const {
   useGetPracticesQuery,
   useGetPracticeQuery,
   useUpdatePracticeResponseMutation,
   useUpdatePracticeReminderMutation,
   useInvitePracticeGuestMutation,
+  useJoinPracticeMutation,
   useGetPracticeAttendanceQuery,
   useCancelPracticeMutation,
   useUpdatePracticeMutation,
   useCreatePracticesMutation,
+  useCreatePracticeInvitationLinkMutation,
 } = injectedRtkApi;

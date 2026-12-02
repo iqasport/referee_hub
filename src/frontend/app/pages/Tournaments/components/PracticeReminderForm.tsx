@@ -31,9 +31,9 @@ const PracticeReminderForm: React.FC<{ practice: PracticeViewModel }> = ({ pract
   };
 
   return (
-    <form onSubmit={submit}>
+    <form className="practice-reminder-form" onSubmit={submit}>
       <label>Remind me
-        <select value={minutes} onChange={(event) => setMinutes(event.target.value)}>
+        <select className="form-select" value={minutes} onChange={(event) => setMinutes(event.target.value)}>
           <option value="">No reminder</option>
           <option value="60">1 hour before</option>
           <option value="1440">24 hours before</option>
@@ -43,11 +43,11 @@ const PracticeReminderForm: React.FC<{ practice: PracticeViewModel }> = ({ pract
       {minutes && (
         <fieldset>
           <legend>Delivery</legend>
-          <label><input type="checkbox" checked={inApp} onChange={(event) => setInApp(event.target.checked)} /> In app</label>
-          <label><input type="checkbox" checked={email} onChange={(event) => setEmail(event.target.checked)} /> Email</label>
+          <label><input className="form-checkbox" type="checkbox" checked={inApp} onChange={(event) => setInApp(event.target.checked)} /> In app</label>
+          <label><input className="form-checkbox" type="checkbox" checked={email} onChange={(event) => setEmail(event.target.checked)} /> Email</label>
         </fieldset>
       )}
-      <button type="submit" disabled={isLoading}>Save reminder</button>
+      <button className="practice-action" type="submit" disabled={isLoading}>{isLoading ? "Saving..." : "Save reminder"}</button>
       {status === "saved" && <div role="status">Reminder saved.</div>}
       {status === "channels" && <div role="alert">Choose at least one delivery method.</div>}
       {status === "error" && <div role="alert">Could not save your reminder. Please try again.</div>}
