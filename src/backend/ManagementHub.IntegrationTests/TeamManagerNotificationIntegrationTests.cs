@@ -1,12 +1,15 @@
 using System;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Json;
+using System.Text.Json;
 using System.Threading.Tasks;
 using FluentAssertions;
 using ManagementHub.IntegrationTests.Helpers;
+using ManagementHub.IntegrationTests.Models;
 using ManagementHub.Models.Domain.Notification;
 using ManagementHub.Models.Domain.Team;
-using ManagementHub.Models.Domain.User;
-using ManagementHub.Service.Services;
 using ManagementHub.Storage;
 using ManagementHub.Storage.Migrations;
 using Microsoft.EntityFrameworkCore;
@@ -27,46 +30,70 @@ public class TeamManagerNotificationIntegrationTests : IClassFixture<TestWebAppl
 	}
 
 	[Theory]
-	[InlineData("Yankees")]
-	[InlineData("BA Jacks")]
-	public async Task CreateTeamManagerNotification_ShouldPersistAndReturnTeamName(string teamName)
+	[InlineData("Yankees", true)]
+	[InlineData("LA Bisons", false)]
+	public async Task AddTeamManager_ShouldReturnNotificationWithTeamName(string teamName, bool useNgbEndpoint)
 	{
-		using var scope = this.factory.Services.CreateScope();
-		var db = scope.ServiceProvider.GetRequiredService<ManagementHubDbContext>();
-		await using var transaction = await db.Database.BeginTransactionAsync();
-		var user = await db.Users.SingleAsync(item => item.Email == "referee@example.com");
-		var userId = user.UniqueId != null ? UserIdentifier.Parse(user.UniqueId) : UserIdentifier.FromLegacyUserId(user.Id);
-		var team = await db.Teams.SingleAsync(item => item.Name == teamName);
-		var teamId = new TeamIdentifier(team.Id);
-		var service = scope.ServiceProvider.GetRequiredService<INotificationService>();
+		using var client = this.factory.CreateClient();
+		await AuthenticationHelper.AuthenticateAsAsync(client, "ngb_admin@example.com", "password");
 
-		var notification = await service.CreateTeamManagerAssignmentNotificationAsync(userId, teamId);
-		notification.Message.Should().Be($"You can now manage team {teamName}.");
-		notification.RelatedEntityId.Should().Be(teamId.ToString());
-		notification.RelatedEntityType.Should().Be("Team");
-		notification.Type.Should().Be(NotificationType.ManagerAssignment);
+		var teamsResponse = await client.GetAsync("/api/v2/ngbs/USA/teams");
+		teamsResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+		var teams = await teamsResponse.Content.ReadFromJsonAsync<JsonElement>();
+		var team = teams.GetProperty("items").EnumerateArray().Single(item => item.GetProperty("name").GetString() == teamName);
+		var teamId = team.GetProperty("teamId").GetString();
+		teamId.Should().NotBeNullOrEmpty();
 
-		db.ChangeTracker.Clear();
-		var stored = await db.Notifications.SingleAsync(item => item.Id == notification.Id);
-		stored.Message.Should().Be(notification.Message);
-		var active = await service.GetActiveNotificationsAsync(userId);
-		active.Single(item => item.Id.ToString() == notification.UniqueId).Message.Should().Be(notification.Message);
+		var endpoint = useNgbEndpoint
+			? $"/api/v2/ngbs/USA/teams/{teamId}/managers"
+			: $"/api/v2/teams/{teamId}/managers";
+		var response = await client.PostAsJsonAsync(endpoint, new
+		{
+			Email = "referee@example.com",
+			CreateAccountIfNotExists = false,
+		});
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		if (useNgbEndpoint)
+		{
+			var status = await response.Content.ReadFromJsonAsync<TeamManagerCreationStatusDto>();
+			status.Should().Be(TeamManagerCreationStatusDto.ManagerRoleAdded);
+		}
+
+		await AuthenticationHelper.AuthenticateAsAsync(client, "referee@example.com", "password");
+		var notificationsResponse = await client.GetAsync("/api/v2/notifications");
+		notificationsResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+		var notifications = await notificationsResponse.Content.ReadFromJsonAsync<JsonElement>();
+		var notification = notifications.GetProperty("notifications").EnumerateArray().Single(item =>
+			item.GetProperty("type").GetString() == "ManagerAssignment" &&
+			item.GetProperty("relatedEntityType").GetString() == "Team" &&
+			item.GetProperty("relatedEntityId").GetString() == teamId);
+		notification.GetProperty("message").GetString().Should().Be($"You can now manage team {teamName}.");
 	}
 
-	[Fact]
-	public async Task CreateTeamManagerNotification_MissingTeam_ShouldNotSaveNotification()
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public async Task AddTeamManager_MissingTeam_ShouldNotCreateNotification(bool useNgbEndpoint)
 	{
-		using var scope = this.factory.Services.CreateScope();
-		var db = scope.ServiceProvider.GetRequiredService<ManagementHubDbContext>();
-		await using var transaction = await db.Database.BeginTransactionAsync();
-		var user = await db.Users.SingleAsync(item => item.Email == "referee@example.com");
-		var userId = user.UniqueId != null ? UserIdentifier.Parse(user.UniqueId) : UserIdentifier.FromLegacyUserId(user.Id);
-		var service = scope.ServiceProvider.GetRequiredService<INotificationService>();
-		var before = await db.Notifications.CountAsync();
+		using var client = this.factory.CreateClient();
+		await AuthenticationHelper.AuthenticateAsAsync(client, "ngb_admin@example.com", "password");
+		const string teamId = "TM_9223372036854775807";
+		var endpoint = useNgbEndpoint
+			? $"/api/v2/ngbs/USA/teams/{teamId}/managers"
+			: $"/api/v2/teams/{teamId}/managers";
+		var response = await client.PostAsJsonAsync(endpoint, new
+		{
+			Email = "referee@example.com",
+			CreateAccountIfNotExists = false,
+		});
+		response.StatusCode.Should().Be(HttpStatusCode.NotFound);
 
-		Func<Task> create = () => service.CreateTeamManagerAssignmentNotificationAsync(userId, new TeamIdentifier(long.MaxValue));
-		await create.Should().ThrowAsync<InvalidOperationException>();
-		(await db.Notifications.CountAsync()).Should().Be(before);
+		await AuthenticationHelper.AuthenticateAsAsync(client, "referee@example.com", "password");
+		var notificationsResponse = await client.GetAsync("/api/v2/notifications");
+		notificationsResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+		var notifications = await notificationsResponse.Content.ReadFromJsonAsync<JsonElement>();
+		notifications.GetProperty("notifications").EnumerateArray()
+			.Should().NotContain(item => item.GetProperty("relatedEntityId").GetString() == teamId);
 	}
 
 	[Theory]
@@ -75,6 +102,7 @@ public class TeamManagerNotificationIntegrationTests : IClassFixture<TestWebAppl
 	[InlineData(true, true)]
 	public async Task Backfill_ShouldCorrectOnlyLegacyTeamMessagesAndPreserveState(bool read, bool archived)
 	{
+		// The API cannot create legacy messages or retrieve archived notifications.
 		using var scope = this.factory.Services.CreateScope();
 		var db = scope.ServiceProvider.GetRequiredService<ManagementHubDbContext>();
 		await using var transaction = await db.Database.BeginTransactionAsync();
