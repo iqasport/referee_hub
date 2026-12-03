@@ -237,7 +237,9 @@ const StartTest = () => {
             <label htmlFor={`report-${question.questionId}`} className="block mt-4">Description of the issue</label>
             <textarea
               id={`report-${question.questionId}`}
-              className="w-full"
+              className="form-textarea mt-1 block w-full"
+              rows={4}
+              placeholder="Describe what is unclear or incorrect"
               maxLength={2000}
               value={reportDescriptions[question.questionId] || ""}
               onChange={event => setReportDescriptions(descriptions => ({ ...descriptions, [question.questionId]: event.target.value }))}
