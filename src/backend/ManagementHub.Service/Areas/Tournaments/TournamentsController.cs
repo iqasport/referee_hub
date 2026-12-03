@@ -1204,9 +1204,10 @@ public class TournamentsController : ControllerBase
 		}
 
 		// Update roster
+		IReadOnlyList<(UserIdentifier UserId, RosterRole Role)> additions;
 		try
 		{
-			await this.tournamentContextProvider.UpdateParticipantRosterAsync(
+			additions = await this.tournamentContextProvider.UpdateParticipantRosterAsync(
 				tournamentId, teamId, rosterData, this.HttpContext.RequestAborted);
 		}
 		catch (NotFoundException)
@@ -1218,37 +1219,14 @@ public class TournamentsController : ControllerBase
 			return this.BadRequest(new { error = ex.Message });
 		}
 
-		// Create roster registration notifications for newly added players, coaches, and staff
-		foreach (var player in rosterData.Players)
+		foreach (var (userId, role) in additions)
 		{
 			await this.notificationService.CreateRosterRegistrationNotificationAsync(
-				player.UserId,
+				userId,
 				tournamentId,
 				teamId,
 				tournament.Name,
-				RosterRole.Player,
-				this.HttpContext.RequestAborted);
-		}
-
-		foreach (var coach in rosterData.Coaches)
-		{
-			await this.notificationService.CreateRosterRegistrationNotificationAsync(
-				coach.UserId,
-				tournamentId,
-				teamId,
-				tournament.Name,
-				RosterRole.Coach,
-				this.HttpContext.RequestAborted);
-		}
-
-		foreach (var staffMember in rosterData.Staff)
-		{
-			await this.notificationService.CreateRosterRegistrationNotificationAsync(
-				staffMember.UserId,
-				tournamentId,
-				teamId,
-				tournament.Name,
-				RosterRole.Staff,
+				role,
 				this.HttpContext.RequestAborted);
 		}
 
@@ -1269,6 +1247,7 @@ public class TournamentsController : ControllerBase
 		[FromRoute] TeamIdentifier teamId)
 	{
 		var userContext = await this.contextAccessor.GetCurrentUserContextAsync();
+		var rosterCertifications = this.dbContext.RefereeCertifications.OrderForRosterDisplay();
 
 		// Verify the team is a participant in the tournament and get roster entries with only needed data
 		var rosterData = await this.dbContext.TournamentTeamParticipants
@@ -1287,10 +1266,8 @@ public class TournamentsController : ControllerBase
 					entry.User.LastName,
 					entry.User.ShowPronouns,
 					entry.User.Pronouns,
-					Certifications = entry.User.RefereeCertifications
-						.Where(rc => rc.ReceivedAt != null && rc.RevokedAt == null)
-						.OrderByDescending(rc => rc.Certification.Level)
-						.ThenByDescending(rc => rc.ReceivedAt)
+					Certifications = rosterCertifications
+						.Where(rc => rc.RefereeId == entry.UserId)
 						.Select(rc => new
 						{
 							rc.Certification.Level,
@@ -1298,6 +1275,7 @@ public class TournamentsController : ControllerBase
 							rc.ReceivedAt
 						})
 						.Take(1)
+						.ToList()
 				}
 			})
 			.ToListAsync(this.HttpContext.RequestAborted);
@@ -1336,7 +1314,7 @@ public class TournamentsController : ControllerBase
 
 			var gender = genderData.ContainsKey(userId) ? genderData[userId] : null;
 
-			// Get the highest certification
+			// Get the highest certification from the user's newest release.
 			var highestCert = entry.User.Certifications.FirstOrDefault();
 
 			return new RosterEntryViewModel
@@ -1470,6 +1448,3 @@ public class TournamentsController : ControllerBase
 		};
 	}
 }
-
-
-
