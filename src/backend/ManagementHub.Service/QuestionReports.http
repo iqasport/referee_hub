@@ -1,0 +1,33 @@
+@baseUrl = http://localhost:5000
+@token = replace-with-referee-token
+@testId = replace-with-test-id
+
+### Report a question from a completed test
+POST {{baseUrl}}/api/v2/referees/me/tests/{{testId}}/question-reports
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "questionId": 42,
+  "description": "The wording is ambiguous."
+}
+
+### Invalid report
+POST {{baseUrl}}/api/v2/referees/me/tests/{{testId}}/question-reports
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "questionId": 0,
+  "description": ""
+}
+
+### Question not found for the test
+POST {{baseUrl}}/api/v2/referees/me/tests/{{testId}}/question-reports
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "questionId": 999999999,
+  "description": "The wording is ambiguous."
+}
