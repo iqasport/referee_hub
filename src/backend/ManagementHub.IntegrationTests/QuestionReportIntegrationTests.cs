@@ -8,7 +8,6 @@ using ManagementHub.IntegrationTests.Helpers;
 using ManagementHub.Models.Domain.Tests;
 using ManagementHub.Models.Domain.User;
 using ManagementHub.Service.Areas.Tests;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
@@ -33,8 +32,9 @@ public class QuestionReportIntegrationTests : IClassFixture<TestWebApplicationFa
 		}
 	}
 
+	// ConfigureServices replaces registrations for this WebHost-based test factory.
 	private HttpClient CreateClient(ReportService service) =>
-		this.factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+		this.factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
 		{
 			services.RemoveAll<IQuestionReportService>();
 			services.AddSingleton<IQuestionReportService>(service);
