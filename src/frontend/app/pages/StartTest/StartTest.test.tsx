@@ -94,11 +94,11 @@ describe("StartTest - Finish Page Rendering Logic", () => {
       mockUseSubmitTestMutation.mockReturnValue([mockSubmitTest, { data: mockSubmittedTestPassed, error: null }]);
 
       render(<StartTest />);
-      fireEvent.click(await screen.findByText("🚩 Flag Bad Question"));
+      fireEvent.click(await screen.findByRole("button", { name: "Flag question" }));
       fireEvent.click(screen.getByLabelText("First answer"));
       fireEvent.click(screen.getByText("Next"));
       fireEvent.click(screen.getByText("Previous"));
-      expect(screen.getByText("Remove question flag")).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("button", { name: "Flag question" })).toHaveAttribute("aria-pressed", "true");
       fireEvent.click(screen.getByText("Next"));
       fireEvent.click(screen.getByLabelText("Second answer"));
       fireEvent.click(screen.getByText("Finish"));
@@ -123,7 +123,7 @@ describe("StartTest - Finish Page Rendering Logic", () => {
       mockUseSubmitTestMutation.mockReturnValue([mockSubmitTest, { data: mockSubmittedTestPassed, error: null }]);
 
       render(<StartTest />);
-      fireEvent.click(await screen.findByText("🚩 Flag Bad Question"));
+      fireEvent.click(await screen.findByRole("button", { name: "Flag question" }));
       fireEvent.click(screen.getByLabelText("First answer"));
       fireEvent.click(screen.getByText("Finish"));
       fireEvent.change(screen.getByLabelText("Description of the issue"), { target: { value: "Typo" } });
@@ -140,14 +140,26 @@ describe("StartTest - Finish Page Rendering Logic", () => {
     mockUseSubmitTestMutation.mockReturnValue([mockSubmitTest, { data: mockSubmittedTestPassed, error: null }]);
 
     render(<StartTest />);
-    fireEvent.click(await screen.findByText("🚩 Flag Bad Question"));
-    fireEvent.click(screen.getByText("Remove question flag"));
-    expect(screen.getByText("🚩 Flag Bad Question")).toHaveAttribute("aria-pressed", "false");
-    fireEvent.click(screen.getByText("🚩 Flag Bad Question"));
+    fireEvent.click(await screen.findByRole("button", { name: "Flag question" }));
+    fireEvent.click(screen.getByRole("button", { name: "Flag question" }));
+    expect(screen.getByRole("button", { name: "Flag question" })).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(screen.getByRole("button", { name: "Flag question" }));
     fireEvent.click(screen.getByLabelText("First answer"));
     fireEvent.click(screen.getByText("Finish"));
     fireEvent.click(screen.getByText("Skip"));
     expect(screen.queryByText("First question")).not.toBeInTheDocument();
+  });
+
+  it("does not show the flag action when question reporting is disabled", async () => {
+    mockUseFeatureGates.mockReturnValue({ isQuestionReportingEnabled: false });
+    mockUseStartTestMutation.mockReturnValue([mockStartTest, { data: { questions: [
+      { questionId: 42, htmlText: "First question", answers: [{ answerId: 1, htmlText: "First answer" }] },
+    ] }, error: null }]);
+    mockUseSubmitTestMutation.mockReturnValue([mockSubmitTest, { data: null, error: null }]);
+
+    render(<StartTest />);
+    expect(await screen.findByText("First question")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Flag question" })).not.toBeInTheDocument();
   });
 
   it("shows generic message when feature gate is off", () => {
