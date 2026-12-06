@@ -37,10 +37,11 @@ public sealed class UpdateTeamPracticeCommand : IUpdateTeamPracticeCommand
 
 		return await this.dbContext.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
 		{
+			var sanitizedTeamId = SanitizeForLog(request.TeamId);
 			using var transaction = await this.transactionProvider.BeginAsync(IsolationLevel.Serializable);
 			if (!await this.dbContext.ManagedTeamIds(request.ManagerId).ContainsAsync(request.TeamId.Id, cancellationToken))
 			{
-				this.logger.LogWarning("A non-manager attempted to update practices for team {TeamId}", request.TeamId);
+				this.logger.LogWarning("A non-manager attempted to update practices for team {TeamId}", sanitizedTeamId);
 				return IUpdateTeamPracticeCommand.Outcome.Forbidden;
 			}
 
@@ -61,7 +62,7 @@ public sealed class UpdateTeamPracticeCommand : IUpdateTeamPracticeCommand
 				await this.ResetRemindersAsync(rescheduledIds, rescheduledUniqueIds, now, cancellationToken);
 			await this.dbContext.SaveChangesAsync(cancellationToken);
 			await transaction.CommitAsync(cancellationToken);
-			this.logger.LogInformation("Updated {PracticeCount} practices for team {TeamId}", practices.Count, request.TeamId);
+			this.logger.LogInformation("Updated {PracticeCount} practices for team {TeamId}", practices.Count, sanitizedTeamId);
 			return IUpdateTeamPracticeCommand.Outcome.Success;
 		});
 	}
@@ -155,4 +156,9 @@ public sealed class UpdateTeamPracticeCommand : IUpdateTeamPracticeCommand
 	}
 
 	private sealed record PracticeAnchor(long Id, long SeriesId, DateTime StartsAt, string TimeZone);
+	private static string SanitizeForLog(object? value)
+	{
+		var text = value?.ToString() ?? string.Empty;
+		return text.Replace("\r", string.Empty).Replace("\n", string.Empty);
+	}
 }
