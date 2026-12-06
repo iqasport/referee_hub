@@ -30,6 +30,9 @@ public sealed class CreateTeamPracticeSeriesCommand : ICreateTeamPracticeSeriesC
 		this.logger = logger;
 	}
 
+	private static string SanitizeForLog(object value) =>
+		value.ToString()?.Replace("\r", string.Empty).Replace("\n", string.Empty) ?? string.Empty;
+
 	public async Task<ICreateTeamPracticeSeriesCommand.Result> ExecuteAsync(
 		ICreateTeamPracticeSeriesCommand.Request request, CancellationToken cancellationToken)
 	{
@@ -58,7 +61,7 @@ public sealed class CreateTeamPracticeSeriesCommand : ICreateTeamPracticeSeriesC
 				cancellationToken);
 			if (!isManager)
 			{
-				this.logger.LogWarning("A non-manager attempted to schedule practices for team {TeamId}", request.TeamId);
+				this.logger.LogWarning("A non-manager attempted to schedule practices for team {TeamId}", SanitizeForLog(request.TeamId));
 				return new ICreateTeamPracticeSeriesCommand.Result(ICreateTeamPracticeSeriesCommand.Outcome.Forbidden, Array.Empty<PracticeIdentifier>());
 			}
 
@@ -84,7 +87,7 @@ public sealed class CreateTeamPracticeSeriesCommand : ICreateTeamPracticeSeriesC
 			this.dbContext.TeamPracticeSeries.Add(series);
 			await this.dbContext.SaveChangesAsync(cancellationToken);
 			await transaction.CommitAsync(cancellationToken);
-			this.logger.LogInformation("Scheduled {PracticeCount} practices for team {TeamId}", ids.Length, request.TeamId);
+			this.logger.LogInformation("Scheduled {PracticeCount} practices for team {TeamId}", ids.Length, SanitizeForLog(request.TeamId));
 			return new ICreateTeamPracticeSeriesCommand.Result(ICreateTeamPracticeSeriesCommand.Outcome.Success, ids);
 		});
 	}
