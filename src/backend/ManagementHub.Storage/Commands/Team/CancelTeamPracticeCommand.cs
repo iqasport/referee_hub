@@ -31,12 +31,13 @@ public sealed class CancelTeamPracticeCommand : ICancelTeamPracticeCommand
 	public async Task<ICancelTeamPracticeCommand.Outcome> ExecuteAsync(
 		TeamIdentifier teamId, PracticeIdentifier practiceId, UserIdentifier managerId, bool includeFuture, CancellationToken cancellationToken)
 	{
+		var sanitizedTeamIdForLog = SanitizeForLog(teamId.ToString());
 		return await this.dbContext.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
 		{
 			using var transaction = await this.transactionProvider.BeginAsync(IsolationLevel.Serializable);
 			if (!await this.dbContext.ManagedTeamIds(managerId).ContainsAsync(teamId.Id, cancellationToken))
 			{
-				this.logger.LogWarning("A non-manager attempted to cancel practices for team {TeamId}", teamId);
+				this.logger.LogWarning("A non-manager attempted to cancel practices for team {TeamId}", sanitizedTeamIdForLog);
 				return ICancelTeamPracticeCommand.Outcome.Forbidden;
 			}
 
@@ -61,8 +62,13 @@ public sealed class CancelTeamPracticeCommand : ICancelTeamPracticeCommand
 			}
 			await this.dbContext.SaveChangesAsync(cancellationToken);
 			await transaction.CommitAsync(cancellationToken);
-			this.logger.LogInformation("Cancelled {PracticeCount} practices for team {TeamId}", practices.Count, teamId);
+			this.logger.LogInformation("Cancelled {PracticeCount} practices for team {TeamId}", practices.Count, sanitizedTeamIdForLog);
 			return ICancelTeamPracticeCommand.Outcome.Success;
 		});
+	}
+
+	private static string SanitizeForLog(string value)
+	{
+		return value.Replace("\r", string.Empty).Replace("\n", string.Empty);
 	}
 }
