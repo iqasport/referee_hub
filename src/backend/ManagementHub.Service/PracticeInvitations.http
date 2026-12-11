@@ -1,0 +1,43 @@
+@baseUrl = http://localhost:5000
+@teamId = TM_1
+@practiceId = PR_REPLACE_WITH_PRACTICE_ID
+@token = REPLACE_WITH_TOKEN_FROM_RESPONSE
+
+### Managers and current team members can see attendee names; invited guests receive 404
+GET {{baseUrl}}/api/v2/teams/{{teamId}}/practices/{{practiceId}}/attendance
+
+### All participants, including invited guests, can see attendance counts without names
+GET {{baseUrl}}/api/v2/practices/{{practiceId}}
+
+### Manager updates every non-cancelled occurrence in this series relative to the selected date
+PUT {{baseUrl}}/api/v2/teams/{{teamId}}/practices/{{practiceId}}
+Content-Type: application/json
+
+{
+  "name": "Team training",
+  "date": "2027-03-29",
+  "time": "11:15:00",
+  "durationMinutes": 90,
+  "timeZone": "Europe/Madrid",
+  "includeAll": true,
+  "includeFuture": false
+}
+
+### As a signed-in team manager, create an invitation to one upcoming practice
+POST {{baseUrl}}/api/v2/teams/{{teamId}}/practices/{{practiceId}}/invitation-link
+
+### As a signed-in guest, accept the invitation
+POST {{baseUrl}}/api/v2/practices/join
+Content-Type: application/json
+
+{
+  "token": "{{token}}"
+}
+
+### Invalid invitation returns 400
+POST {{baseUrl}}/api/v2/practices/join
+Content-Type: application/json
+
+{
+  "token": "invalid"
+}

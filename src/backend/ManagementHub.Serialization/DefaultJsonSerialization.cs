@@ -7,6 +7,7 @@ using ManagementHub.Models.Domain.General;
 using ManagementHub.Models.Domain.Language;
 using ManagementHub.Models.Domain.Ngb;
 using ManagementHub.Models.Domain.Notification;
+using ManagementHub.Models.Domain.Practices;
 using ManagementHub.Models.Domain.Team;
 using ManagementHub.Models.Domain.Tests;
 using ManagementHub.Models.Domain.Tournament;
@@ -26,6 +27,7 @@ public static class DefaultJsonSerialization
 		options.Converters.Add(new SocialAccountJsonConverter());
 		options.Converters.Add(new UserIdentifierJsonConverter());
 		options.Converters.Add(new NotificationIdentifierJsonConverter());
+		options.Converters.Add(new PracticeIdentifierJsonConverter());
 		options.Converters.Add(new TestIdentifierJsonConverter());
 		options.Converters.Add(new TestAttemptIdentifierJsonConverter());
 		options.Converters.Add(new TeamIdentifierJsonConverter());
@@ -56,6 +58,7 @@ public static class DefaultJsonSerialization
 	{
 		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(UserIdentifier), () => new OpenApiSchema { Type = "string" });
 		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(NotificationIdentifier), () => new OpenApiSchema { Type = "string" });
+		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(PracticeIdentifier), () => new OpenApiSchema { Type = "string" });
 		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(TestIdentifier), () => new OpenApiSchema { Type = "string" });
 		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(TestAttemptIdentifier), () => new OpenApiSchema { Type = "string" });
 		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(LanguageIdentifier), () => new OpenApiSchema { Type = "string" });
@@ -77,6 +80,7 @@ public static class DefaultJsonSerialization
 		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(Percentage), () => new OpenApiSchema { Type = "number" });
 		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(TimeSpan), () => new OpenApiSchema { Type = "string" });
 		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(DateOnly), () => new OpenApiSchema { Type = "string" });
+		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(TimeOnly), () => new OpenApiSchema { Type = "string", Format = "time" });
 
 		return options;
 	}

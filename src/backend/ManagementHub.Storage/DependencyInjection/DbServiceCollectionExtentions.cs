@@ -66,9 +66,10 @@ public static class DbServiceCollectionExtentions
 		if (inMemoryStorage)
 		{
 			// NOTE: this storage is deleted when application shuts down.
+			var connectionString = $"Data Source=managementhub-{Guid.NewGuid():N};Mode=Memory;Cache=Shared;Pooling=False";
 			services.AddDbContext<ManagementHubDbContext>((options) =>
 			{
-				options.UseSqlite("DataSource=:memory:");
+				options.UseSqlite(connectionString);
 				options.EnableSensitiveDataLogging();
 				options.EnableDetailedErrors();
 			});
@@ -114,6 +115,7 @@ public static class DbServiceCollectionExtentions
 			sp => new CachedRefereeContextProvider(sp.GetRequiredService<DbRefereeContextProvider>()));
 		services.AddScoped<ITestContextProvider, DbTestContextProvider>();
 		services.AddScoped<ITeamContextProvider, DbTeamContextProvider>();
+		services.AddScoped<ITeamPracticeContextProvider, DbTeamPracticeContextProvider>();
 		services.AddScoped<INgbContextProvider, DbNgbContextProvider>();
 		services.AddScoped<ITournamentContextProvider, DbTournamentContextProvider>();
 		services.AddScoped<ISocialAccountsProvider, DbSocialAccountsProvider>();
@@ -133,6 +135,13 @@ public static class DbServiceCollectionExtentions
 		services.AddScoped<IImportTestQuestions, ImportTestQuestions>();
 		services.AddScoped<IUpdateNgbAdminRoleCommand, UpdateNgbAdminRoleCommand>();
 		services.AddScoped<IUpdateTeamManagerRoleCommand, UpdateTeamManagerRoleCommand>();
+		services.AddScoped<ICreateTeamPracticeSeriesCommand, CreateTeamPracticeSeriesCommand>();
+		services.AddScoped<IUpdatePracticeResponseCommand, UpdatePracticeResponseCommand>();
+		services.AddScoped<IInvitePracticeGuestCommand, InvitePracticeGuestCommand>();
+		services.AddScoped<ICancelTeamPracticeCommand, CancelTeamPracticeCommand>();
+		services.AddScoped<IUpdateTeamPracticeCommand, UpdateTeamPracticeCommand>();
+		services.AddScoped<IUpdatePracticeReminderCommand, UpdatePracticeReminderCommand>();
+		services.AddScoped<IProcessPracticeRemindersCommand, ProcessPracticeRemindersCommand>();
 		services.AddScoped<ICreateTeamInviteRequestCommand, CreateTeamInviteRequestCommand>();
 		services.AddScoped<IReviewNgbTransferCommand, ReviewNgbTransferCommand>();
 

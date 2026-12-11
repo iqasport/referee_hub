@@ -1445,7 +1445,8 @@ export type NotificationType =
   | "RequestRejected"
   | "TeamApprovalNeeded"
   | "NgbApprovalNeeded"
-  | "RosterRegistration";
+  | "RosterRegistration"
+  | "PracticeReminder";
 export type NotificationViewModel = {
   /** Strongly-typed notification identifier. */
   id?: string;
