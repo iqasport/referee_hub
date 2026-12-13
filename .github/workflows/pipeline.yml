@@ -323,6 +323,7 @@ jobs:
         registry-type: public
 
     - name: Tag and publish the docker image to Amazon ECR
+      id: publish-image
       working-directory: src/backend
       run: |
         echo "Tagging $ECR_REPOSITORY/$IMAGE_NAME with tags - latest, $(dotnet gitversion -showvariable NuGetVersion)"
@@ -335,25 +336,30 @@ jobs:
         echo -e "Pushed docker image \`$ECR_REPOSITORY/$IMAGE_NAME\` with tags:\n\n- \`latest\`\n- \`$(dotnet gitversion -showvariable NuGetVersion)\`\n" >> $GITHUB_STEP_SUMMARY
 
     - name: Update docker-compose file to point at a specific version image
+      if: vars.EB_DEPLOY_ENABLED != 'false'
       working-directory: src/backend
       run: |
         sed -i "s%iqasport/management-hub:latest%iqasport/management-hub:$(dotnet gitversion -showvariable NuGetVersion)%g" ../../docker/prod-https/docker-compose.yml
 
     - name: Upload docker-compose file to S3
+      if: vars.EB_DEPLOY_ENABLED != 'false'
       working-directory: docker/prod-https
       run: |
         cp docker-compose.yml ${{ github.sha }}-docker-compose.yml
         aws s3 cp ${{ github.sha }}-docker-compose.yml s3://${{ env.EB_PACKAGE_S3_BUCKET_NAME }}/
 
     - name: Create new Elastic Beanstalk Application Version
+      if: vars.EB_DEPLOY_ENABLED != 'false'
       working-directory: src/backend
       run: aws elasticbeanstalk create-application-version --application-name ${{ env.EB_APPLICATION_NAME }} --version-label "$(dotnet gitversion -showvariable NuGetVersion)-prod-${{ github.run_attempt }}" --source-bundle S3Bucket=${{ env.EB_PACKAGE_S3_BUCKET_NAME }},S3Key=${{ github.sha }}-docker-compose.yml
 
     - name: "Deploy Application Version to EB Environment"
+      if: vars.EB_DEPLOY_ENABLED != 'false'
       working-directory: src/backend
       run: aws elasticbeanstalk update-environment --environment-name ${{ env.EB_ENVIRONMENT_NAME }} --version-label "$(dotnet gitversion -showvariable NuGetVersion)-prod-${{ github.run_attempt }}"
 
     - name: "Wait for deployment status"
+      if: vars.EB_DEPLOY_ENABLED != 'false'
       working-directory: src/backend
       run: |
         aws elasticbeanstalk wait environment-updated --environment-name ${{ env.EB_ENVIRONMENT_NAME }} --version-label "$(dotnet gitversion -showvariable NuGetVersion)-prod-${{ github.run_attempt }}"
@@ -367,3 +373,68 @@ jobs:
           sleep 10
         done
         exit 1
+
+    - name: Trigger Coolify deployment
+      if: always() && !cancelled() && steps.publish-image.outcome == 'success' && vars.COOLIFY_DEPLOY_ENABLED == 'true'
+      env:
+        COOLIFY_DEPLOY_WEBHOOK: ${{ secrets.COOLIFY_DEPLOY_WEBHOOK }}
+        COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
+        COOLIFY_API_BASE_URL: ${{ vars.COOLIFY_API_BASE_URL }}
+        CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+        CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+      run: |
+        if [ -z "$COOLIFY_DEPLOY_WEBHOOK" ] || [ -z "$COOLIFY_API_TOKEN" ] || \
+          [ -z "$COOLIFY_API_BASE_URL" ]; then
+          echo "COOLIFY_DEPLOY_WEBHOOK, COOLIFY_API_TOKEN, and COOLIFY_API_BASE_URL are required in the production GitHub Environment" >&2
+          exit 1
+        fi
+
+        access_headers=()
+        if [ -n "$CF_ACCESS_CLIENT_ID" ] && [ -n "$CF_ACCESS_CLIENT_SECRET" ]; then
+          access_headers+=(--header "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID")
+          access_headers+=(--header "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET")
+        elif [ -n "$CF_ACCESS_CLIENT_ID" ] || [ -n "$CF_ACCESS_CLIENT_SECRET" ]; then
+          echo "Both CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET are required when Cloudflare Access is enabled" >&2
+          exit 1
+        fi
+
+        response=$(curl --fail --silent --show-error --request POST "$COOLIFY_DEPLOY_WEBHOOK" \
+          --header "Authorization: Bearer $COOLIFY_API_TOKEN" \
+          "${access_headers[@]}")
+        mapfile -t deployment_ids < <(jq -r '.deployments[]?.deployment_uuid // empty' <<< "$response")
+        if [ "${#deployment_ids[@]}" -eq 0 ]; then
+          echo "Coolify accepted the trigger but returned no deployment UUID: $response" >&2
+          exit 1
+        fi
+
+        for deployment_id in "${deployment_ids[@]}"; do
+          echo "Waiting for Coolify deployment $deployment_id"
+          for attempt in $(seq 1 90); do
+            deployment=$(curl --fail --silent --show-error \
+              --header "Authorization: Bearer $COOLIFY_API_TOKEN" \
+              "${access_headers[@]}" \
+              "$COOLIFY_API_BASE_URL/deployments/$deployment_id")
+            status=$(jq -r '.status // empty' <<< "$deployment")
+            case "$status" in
+              finished)
+                echo "Coolify deployment $deployment_id finished successfully"
+                break
+                ;;
+              failed|cancelled-by-user|skipped)
+                echo "Coolify deployment $deployment_id ended with status '$status'" >&2
+                exit 1
+                ;;
+              queued|in_progress)
+                sleep 10
+                ;;
+              *)
+                echo "Unexpected Coolify deployment status '$status': $deployment" >&2
+                exit 1
+                ;;
+            esac
+            if [ "$attempt" -eq 90 ] && [ "$status" != "finished" ]; then
+              echo "Timed out waiting for Coolify deployment $deployment_id (last status: $status)" >&2
+              exit 1
+            fi
+          done
+        done
