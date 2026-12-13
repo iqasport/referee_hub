@@ -1,0 +1,111 @@
+services:
+  app:
+    image: public.ecr.aws/g7w7d4k3/iqasport/management-hub:${APP_IMAGE_TAG:-latest}
+    # Kestrel reads Certbot's root-owned private key from the shared volume.
+    user: root
+    ports:
+      - "443:443"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: https://+:443
+      Kestrel__Certificates__Default__Path: /certs/live/${TLS_CERT_NAME:?Set TLS_CERT_NAME in Coolify}/fullchain.pem
+      Kestrel__Certificates__Default__KeyPath: /certs/live/${TLS_CERT_NAME:?Set TLS_CERT_NAME in Coolify}/privkey.pem
+      DatabaseConnection__Host: postgres
+      DatabaseConnection__Database: ${POSTGRES_DB:?Set POSTGRES_DB in Coolify}
+      DatabaseConnection__Username: ${APP_DB_USERNAME:?Set APP_DB_USERNAME in Coolify}
+      DatabaseConnection__Password: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in Coolify}
+      Services__RedisConnectionString: redis
+      AWS__AccessKeyId: ${AWS_ACCESS_KEY_ID:?Set AWS_ACCESS_KEY_ID in Coolify}
+      AWS__SecretAccessKey: ${AWS_SECRET_ACCESS_KEY:?Set AWS_SECRET_ACCESS_KEY in Coolify}
+      AWS__Bucket: ${AWS_BUCKET:?Set AWS_BUCKET in Coolify}
+      AWS__Region: ${AWS_REGION:?Set AWS_REGION in Coolify}
+      Mailers__SMTP__Host: ${SMTP_HOST:?Set SMTP_HOST in Coolify}
+      Mailers__SMTP__Port: ${SMTP_PORT:?Set SMTP_PORT in Coolify}
+      Mailers__SMTP__Username: ${SMTP_USERNAME:?Set SMTP_USERNAME in Coolify}
+      Mailers__SMTP__Password: ${SMTP_PASSWORD:?Set SMTP_PASSWORD in Coolify}
+      Mailers__SMTP__EnableSsl: "true"
+      Stripe__ApiKey: ${STRIPE_API_KEY:?Set STRIPE_API_KEY in Coolify}
+      Telemetry__Exporter: ${TELEMETRY_EXPORTER:-Azure}
+      Telemetry__AzureConnectionString: ${TELEMETRY_AZURE_CONNECTION_STRING:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      certbot:
+        condition: service_healthy
+    volumes:
+      - certs:/certs:ro
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 5<>/dev/tcp/127.0.0.1/443"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    restart: unless-stopped
+
+  postgres:
+    # Pin this to the production RDS major version after Phase A inventory.
+    image: postgres:${POSTGRES_MAJOR:?Set POSTGRES_MAJOR to the confirmed PostgreSQL major version}
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in Coolify}
+      POSTGRES_USER: ${POSTGRES_ADMIN_USERNAME:?Set POSTGRES_ADMIN_USERNAME in Coolify}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in Coolify}
+      APP_DB_USERNAME: ${APP_DB_USERNAME:?Set APP_DB_USERNAME in Coolify}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in Coolify}
+      # Use the versioned data path with a parent volume on all majors.
+      PGDATA: /var/lib/postgresql/${POSTGRES_MAJOR}/docker
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./init-app-user.sh:/docker-entrypoint-initdb.d/10-init-app-user.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+  redis:
+    image: redis:6.0
+    command: ["redis-server", "--save", "60", "1"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  certbot:
+    image: certbot/certbot
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN in Coolify}
+      TLS_CERT_NAME: ${TLS_CERT_NAME:?Set TLS_CERT_NAME in Coolify}
+      CERTBOT_EMAIL: ${CERTBOT_EMAIL:?Set CERTBOT_EMAIL in Coolify}
+    ports:
+      - "80:80"
+    volumes:
+      - certs:/etc/letsencrypt
+    entrypoint: ["/bin/sh", "-c"]
+    command: >-
+      certbot certonly --standalone --non-interactive --agree-tos
+      --email "$${CERTBOT_EMAIL}" --cert-name "$${TLS_CERT_NAME}"
+      -d "$${APP_DOMAIN}" --keep-until-expiring;
+      while :; do
+        certbot renew --standalone --non-interactive;
+        sleep 12h;
+      done
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /etc/letsencrypt/live/$$TLS_CERT_NAME/fullchain.pem"]
+      interval: 30s
+      timeout: 5s
+      retries: 60
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  redis-data:
+  certs:
