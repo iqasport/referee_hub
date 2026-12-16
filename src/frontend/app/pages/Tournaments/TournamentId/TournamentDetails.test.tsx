@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import React from "react";
 
+import { CurrentUserProvider } from "../../../CurrentUserContext";
 import {
   useGetCurrentUserQuery,
   useGetManagedTeamsQuery,
@@ -21,6 +22,7 @@ jest.mock("../../../store/serviceApi", () => ({
     isError: false,
   }),
   useGetTournamentManagersQuery: () => ({ data: [{ id: "U_1" }], isError: false }),
+  useGetPublicTournamentByIdQuery: () => ({ data: undefined, isLoading: false, isError: false }),
   useGetCurrentUserQuery: jest.fn(),
   useGetTournamentInvitesQuery: jest.fn(),
   useGetParticipantsQuery: () => ({ data: [], refetch: jest.fn() }),
@@ -58,10 +60,21 @@ const mockUseGetCurrentUserQuery = useGetCurrentUserQuery as jest.Mock;
 const mockUseGetManagedTeamsQuery = useGetManagedTeamsQuery as jest.Mock;
 const mockUseGetTournamentInvitesQuery = useGetTournamentInvitesQuery as jest.Mock;
 
+const renderDetails = () =>
+  render(
+    <CurrentUserProvider>
+      <TournamentDetails />
+    </CurrentUserProvider>
+  );
+
 describe("TournamentDetails", () => {
   beforeEach(() => {
+    const currentUser = { userId: "U_1", roles: [{ roleType: "TournamentManager", tournament: "TR_1" }] };
     mockUseGetCurrentUserQuery.mockReturnValue({
-      data: { userId: "U_1", roles: [{ roleType: "TournamentManager", tournament: "TR_1" }] },
+      data: currentUser,
+      currentData: currentUser,
+      isLoading: false,
+      isError: false,
     });
     mockUseGetTournamentInvitesQuery.mockReturnValue({ data: [], refetch: jest.fn() });
   });
@@ -69,7 +82,7 @@ describe("TournamentDetails", () => {
   it("lets a tournament manager who also manages teams register a team", () => {
     mockUseGetManagedTeamsQuery.mockReturnValue({ data: [{ teamId: "TM_1", teamName: "Yankees", ngb: "USA" }] });
 
-    render(<TournamentDetails />);
+    renderDetails();
 
     expect(screen.getByText("Manager Tools")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Register for Tournament" })).toBeInTheDocument();
@@ -78,7 +91,7 @@ describe("TournamentDetails", () => {
   it("hides team registration for a tournament manager without managed teams", () => {
     mockUseGetManagedTeamsQuery.mockReturnValue({ data: [] });
 
-    render(<TournamentDetails />);
+    renderDetails();
 
     expect(screen.getByText("Manager Tools")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Register for Tournament" })).not.toBeInTheDocument();
