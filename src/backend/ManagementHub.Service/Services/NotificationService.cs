@@ -372,7 +372,7 @@ public class NotificationService : INotificationService
 		if (!userDbId.HasValue)
 			return Enumerable.Empty<DomainNotification>();
 
-		var notifications = await this.dbContext.Notifications
+		var notifications = await this.VisibleNotifications(userId)
 			.AsNoTracking()
 			.Where(n => n.UserId == userDbId.Value && n.ArchivedAt == null)
 			.OrderByDescending(n => n.CreatedAt)
@@ -391,9 +391,18 @@ public class NotificationService : INotificationService
 		if (!userDbId.HasValue)
 			return 0;
 
-		return await this.dbContext.Notifications
+		return await this.VisibleNotifications(userId)
 			.Where(n => n.UserId == userDbId.Value && n.ArchivedAt == null && n.ReadAt == null)
 			.CountAsync(cancellationToken);
+	}
+
+	private IQueryable<NotificationEntity> VisibleNotifications(UserIdentifier userId)
+	{
+		var visiblePracticeIds = this.dbContext.VisibleTo(userId)
+			.Where(practice => practice.CancelledAt == null)
+			.Select(practice => practice.UniqueId);
+		return this.dbContext.Notifications.Where(notification => notification.RelatedEntityType != "Practice" ||
+			(notification.RelatedEntityId != null && visiblePracticeIds.Contains(notification.RelatedEntityId)));
 	}
 
 	public async Task<DomainNotification?> MarkAsReadAsync(
@@ -405,9 +414,11 @@ public class NotificationService : INotificationService
 		if (!userDbId.HasValue)
 			return null;
 
-		var notification = await this.dbContext.Notifications
+		var notification = await this.VisibleNotifications(userId)
+			.AsTracking()
 			.FirstOrDefaultAsync(
-				n => n.UniqueId == notificationId.ToString() && n.UserId == userDbId.Value,
+				n => n.UniqueId == notificationId.ToString() && n.UserId == userDbId.Value &&
+					(n.RelatedEntityType != "Practice" || n.ArchivedAt == null),
 				cancellationToken);
 
 		if (notification is null)
@@ -436,7 +447,8 @@ public class NotificationService : INotificationService
 		if (!userDbId.HasValue)
 			return 0;
 
-		var unreadNotifications = await this.dbContext.Notifications
+		var unreadNotifications = await this.VisibleNotifications(userId)
+			.AsTracking()
 			.Where(n => n.UserId == userDbId.Value && n.ArchivedAt == null && n.ReadAt == null)
 			.ToListAsync(cancellationToken);
 

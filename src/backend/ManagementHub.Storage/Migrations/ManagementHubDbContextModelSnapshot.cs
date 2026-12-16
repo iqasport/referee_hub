@@ -1419,6 +1419,194 @@ namespace ManagementHub.Storage.Migrations
                     b.ToTable("team_player_activities", (string)null);
                 });
 
+            modelBuilder.Entity("ManagementHub.Models.Data.TeamPractice", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("description");
+
+                    b.Property<DateTime>("EndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ends_at");
+
+                    b.Property<string>("Location")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("location");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<long>("SeriesId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("series_id");
+
+                    b.Property<DateTime>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("time_zone");
+
+                    b.Property<string>("UniqueId")
+                        .IsRequired()
+                        .HasMaxLength(29)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("unique_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "SeriesId", "StartsAt" }, "index_team_practices_on_series_and_start");
+
+                    b.HasIndex(new[] { "StartsAt" }, "index_team_practices_on_start");
+
+                    b.HasIndex(new[] { "UniqueId" }, "index_team_practices_on_unique_id")
+                        .IsUnique();
+
+                    b.ToTable("team_practices", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_practice_time_order", "ends_at > starts_at");
+                        });
+                });
+
+            modelBuilder.Entity("ManagementHub.Models.Data.TeamPracticeAttendance", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("EmailReminderSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("email_reminder_sent_at");
+
+                    b.Property<DateTime?>("InAppReminderSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("in_app_reminder_sent_at");
+
+                    b.Property<long>("PracticeId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("practice_id");
+
+                    b.Property<bool>("RemindByEmail")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("remind_by_email");
+
+                    b.Property<bool>("RemindInApp")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("remind_in_app");
+
+                    b.Property<int?>("ReminderMinutes")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("reminder_minutes");
+
+                    b.Property<int?>("Response")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("response");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex(new[] { "PracticeId", "UserId" }, "index_practice_attendance_on_practice_and_user")
+                        .IsUnique();
+
+                    b.ToTable("team_practice_attendance", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_practice_reminder", "(reminder_minutes IS NULL AND NOT remind_by_email AND NOT remind_in_app) OR (reminder_minutes IS NOT NULL AND reminder_minutes IN (60, 1440, 10080) AND (remind_by_email OR remind_in_app))");
+
+                            t.HasCheckConstraint("ck_practice_response", "response IS NULL OR response IN (1, 2, 3)");
+                        });
+                });
+
+            modelBuilder.Entity("ManagementHub.Models.Data.TeamPracticeGuest", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("InvitedByUserId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("invited_by_user_id");
+
+                    b.Property<long>("PracticeId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("practice_id");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InvitedByUserId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex(new[] { "PracticeId", "UserId" }, "index_practice_guests_on_practice_and_user")
+                        .IsUnique();
+
+                    b.ToTable("team_practice_guests", (string)null);
+                });
+
+            modelBuilder.Entity("ManagementHub.Models.Data.TeamPracticeSeries", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("TeamId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("team_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TeamId");
+
+                    b.ToTable("team_practice_series", (string)null);
+                });
+
             modelBuilder.Entity("ManagementHub.Models.Data.TeamStatusChangeset", b =>
                 {
                     b.Property<long>("Id")
@@ -2578,6 +2766,81 @@ namespace ManagementHub.Storage.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("ManagementHub.Models.Data.TeamPractice", b =>
+                {
+                    b.HasOne("ManagementHub.Models.Data.TeamPracticeSeries", "Series")
+                        .WithMany("Practices")
+                        .HasForeignKey("SeriesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_team_practices_series");
+
+                    b.Navigation("Series");
+                });
+
+            modelBuilder.Entity("ManagementHub.Models.Data.TeamPracticeAttendance", b =>
+                {
+                    b.HasOne("ManagementHub.Models.Data.TeamPractice", "Practice")
+                        .WithMany("Attendance")
+                        .HasForeignKey("PracticeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_practice_attendance_practice");
+
+                    b.HasOne("ManagementHub.Models.Data.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_practice_attendance_user");
+
+                    b.Navigation("Practice");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("ManagementHub.Models.Data.TeamPracticeGuest", b =>
+                {
+                    b.HasOne("ManagementHub.Models.Data.User", "InvitedBy")
+                        .WithMany()
+                        .HasForeignKey("InvitedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_practice_guests_invited_by");
+
+                    b.HasOne("ManagementHub.Models.Data.TeamPractice", "Practice")
+                        .WithMany("Guests")
+                        .HasForeignKey("PracticeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_practice_guests_practice");
+
+                    b.HasOne("ManagementHub.Models.Data.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_practice_guests_user");
+
+                    b.Navigation("InvitedBy");
+
+                    b.Navigation("Practice");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("ManagementHub.Models.Data.TeamPracticeSeries", b =>
+                {
+                    b.HasOne("ManagementHub.Models.Data.Team", "Team")
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_practice_series_team");
+
+                    b.Navigation("Team");
+                });
+
             modelBuilder.Entity("ManagementHub.Models.Data.TeamStatusChangeset", b =>
                 {
                     b.HasOne("ManagementHub.Models.Data.Team", "Team")
@@ -2835,6 +3098,18 @@ namespace ManagementHub.Storage.Migrations
             modelBuilder.Entity("ManagementHub.Models.Data.TeamInvitation", b =>
                 {
                     b.Navigation("NgbTransferApprovals");
+                });
+
+            modelBuilder.Entity("ManagementHub.Models.Data.TeamPractice", b =>
+                {
+                    b.Navigation("Attendance");
+
+                    b.Navigation("Guests");
+                });
+
+            modelBuilder.Entity("ManagementHub.Models.Data.TeamPracticeSeries", b =>
+                {
+                    b.Navigation("Practices");
                 });
 
             modelBuilder.Entity("ManagementHub.Models.Data.Test", b =>

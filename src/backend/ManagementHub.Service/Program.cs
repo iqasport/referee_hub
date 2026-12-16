@@ -104,6 +104,7 @@ public partial class Program
 		services.AddHttpContextAccessor();
 		services.AddScoped<ICurrentUserGetter, CurrentUserGetter>();
 		services.AddScoped<IUserContextAccessor, UserContextAccessor>();
+		services.AddScoped<IPracticeInvitationProtector, PracticeInvitationProtector>();
 		services.AddScoped<IRefereeContextAccessor, RefereeContextAccessor>();
 
 		services.AddPaymentServices();
@@ -142,6 +143,8 @@ public partial class Program
 		services.AddHostedService<EnsureDailyPublicTournamentSnapshot>();
 		services.AddHostedService<CleanupStaleGenderDataJob>();
 		services.AddHostedService<NotificationArchivalJob>();
+		services.AddHostedService<PracticeReminderJob>();
+		services.AddTransient<PracticeReminderJob>();
 
 		services.Configure<GenderDataRetentionSettings>(
 			context.Configuration.GetSection("GenderDataRetention"));

@@ -87,7 +87,7 @@ const Avatar = (props: AvatarProps) => {
     onClick: handleSettingsClick,
   };
   const tournaments: ItemConfig = {
-    content: "Tournaments",
+    content: "Events",
     href: "/tournaments",
     onClick: handleTournamentsClick,
   };
