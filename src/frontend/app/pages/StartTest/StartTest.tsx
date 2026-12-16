@@ -5,6 +5,7 @@ import React, { useEffect, useState } from "react";
 
 import NewTestTaker from "../../components/TestTaker";
 import { useGetTestDetailsQuery, useStartTestMutation, useSubmitTestMutation, Question, SubmittedTestAnswer } from "../../store/serviceApi";
+import { useReportTestQuestionMutation } from "../../store/questionReportsApi";
 import { getErrorString } from "../../utils/errorUtils";
 import { useNavigate, useNavigationParams } from "../../utils/navigationUtils";
 import Loader from "../../components/Loader";
@@ -58,6 +59,9 @@ const StartTest = () => {
   const [startedAt, setStartedAt] = useState<DateTime>(null);
   const [finishedAt, setFinishedAt] = useState<DateTime>(null);
   const [currentQuestion, setCurrentQuestion] = useState<FormattedQuestion>();
+  const [flaggedQuestionIds, setFlaggedQuestionIds] = useState<string[]>([]);
+  const [reportDescriptions, setReportDescriptions] = useState<Record<string, string>>({});
+  const [reportError, setReportError] = useState<string>();
   const [currentTime, setCurrentTime] = useState<{ minutes: number; seconds: number }>({
     minutes: 0,
     seconds: 0,
@@ -71,6 +75,7 @@ const StartTest = () => {
 
   const [startTest, { data: startedTest, error: startTestError }] = useStartTestMutation();
   const [submitTest, { data: submittedTest, error: submitTestError }] = useSubmitTestMutation();
+  const [reportQuestion, { isLoading: isReporting }] = useReportTestQuestionMutation();
 
   const timeLimitInMinutes = test && Duration.fromISOTime(test.timeLimit).as("minutes");
 
@@ -121,8 +126,25 @@ const StartTest = () => {
       answers: buildRefereeAnswers(testQuestions),
     }});
     setFinishedAt(finishedTime);
-    setTestQuestions([]);
     setStartedAt(null);
+  };
+
+  const handleToggleFlag = () => {
+    const id = currentQuestion.questionId;
+    setFlaggedQuestionIds(ids => ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id]);
+  };
+
+  const handleReport = async (questionId: string) => {
+    setReportError(undefined);
+    try {
+      await reportQuestion({
+        testId,
+        reportTestQuestionRequest: { questionId: +questionId, description: reportDescriptions[questionId].trim() },
+      }).unwrap();
+      setFlaggedQuestionIds(ids => ids.filter(id => id !== questionId));
+    } catch (error) {
+      setReportError(getErrorString(error));
+    }
   };
 
   const handleTestAction = (action: TestAction) => () => {
@@ -194,7 +216,41 @@ const StartTest = () => {
         currentIndex={currentQuestionIndex + 1}
         onTimeLimitMet={handleFinish}
         setCurrentTime={setCurrentTime}
+        isQuestionReportingEnabled={featureGates.isQuestionReportingEnabled}
+        isFlagged={flaggedQuestionIds.includes(currentQuestion.questionId)}
+        onToggleFlag={handleToggleFlag}
       />
+    );
+  };
+
+  const renderFlaggedQuestions = () => {
+    if (!featureGates.isQuestionReportingEnabled || !submittedTest || flaggedQuestionIds.length === 0) return null;
+
+    return (
+      <section className="mt-8 text-left" aria-label="Flagged questions">
+        <h2 className="text-2xl font-bold">Flagged questions</h2>
+        <p>Describe the issue, or skip a question if you do not want to report it.</p>
+        {reportError && <p role="alert" className="text-red-500">{reportError}</p>}
+        {testQuestions.filter(question => flaggedQuestionIds.includes(question.questionId)).map(question => (
+          <div className="my-6" key={question.questionId}>
+            <div dangerouslySetInnerHTML={{ __html: question.description }} />
+            <label htmlFor={`report-${question.questionId}`} className="block mt-4">Description of the issue</label>
+            <textarea
+              id={`report-${question.questionId}`}
+              className="form-textarea mt-1 block w-full"
+              rows={4}
+              placeholder="Describe what is unclear or incorrect"
+              maxLength={2000}
+              value={reportDescriptions[question.questionId] || ""}
+              onChange={event => setReportDescriptions(descriptions => ({ ...descriptions, [question.questionId]: event.target.value }))}
+            />
+            <div>
+              <button type="button" className="green-button-outline" disabled={isReporting || !reportDescriptions[question.questionId]?.trim()} onClick={() => handleReport(question.questionId)}>Submit report</button>
+              <button type="button" className="button-tab" disabled={isReporting} onClick={() => setFlaggedQuestionIds(ids => ids.filter(id => id !== question.questionId))}>Skip</button>
+            </div>
+          </div>
+        ))}
+      </section>
     );
   };
 
@@ -313,6 +369,7 @@ const StartTest = () => {
       style={{ minHeight: "450px" }}
     >
       {renderMainContent()}
+      {finishedAt && renderFlaggedQuestions()}
       {renderButtons()}
     </div>
   );

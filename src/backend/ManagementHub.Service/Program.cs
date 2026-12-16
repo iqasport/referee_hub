@@ -16,6 +16,7 @@ using ManagementHub.Serialization;
 using ManagementHub.Service.Areas.Export;
 using ManagementHub.Service.Areas.Identity;
 using ManagementHub.Service.Areas.Payments;
+using ManagementHub.Service.Areas.Tests;
 using ManagementHub.Service.Authorization;
 using ManagementHub.Service.Configuration;
 using ManagementHub.Service.Contexts;
@@ -107,6 +108,8 @@ public partial class Program
 		services.AddScoped<IRefereeContextAccessor, RefereeContextAccessor>();
 
 		services.AddPaymentServices();
+		services.Configure<QuestionReportOptions>(context.Configuration.GetSection("QuestionReports"));
+		services.AddHttpClient<IQuestionReportService, QuestionReportService>();
 
 		services.AddTestPolicies();
 		services.AddExportProcessors();

@@ -2,13 +2,16 @@ import { useMemo } from 'react';
 import { useGetCurrentUserFeatureGatesQuery } from '../store/serviceApi';
 import type { FeatureGates } from '../store/serviceApi';
 
+type AppFeatureGates = FeatureGates & { isQuestionReportingEnabled?: boolean };
+
 /**
  * Default values for all feature gates.
  * Update this when adding new feature flags.
  */
-const defaultFeatureGates: FeatureGates = {
+const defaultFeatureGates: AppFeatureGates = {
   isTestFlag: false,
   showTestResultsOnFinish: false,
+  isQuestionReportingEnabled: false,
 };
 
 /**
@@ -23,12 +26,12 @@ const defaultFeatureGates: FeatureGates = {
  * 
  * @returns Feature flags object with properties directly accessible
  */
-export function useFeatureGates(): FeatureGates {
+export function useFeatureGates(): AppFeatureGates {
   const { data: backendGates } = useGetCurrentUserFeatureGatesQuery();
 
   return useMemo(() => {
     // Start with default values for all known feature gates
-    const gates: FeatureGates = { ...defaultFeatureGates };
+    const gates: AppFeatureGates = { ...defaultFeatureGates };
     
     // Apply backend values if available
     if (backendGates) {

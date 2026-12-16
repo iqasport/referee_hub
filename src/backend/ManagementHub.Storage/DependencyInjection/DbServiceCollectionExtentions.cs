@@ -43,6 +43,7 @@ using ManagementHub.Storage.Identity;
 using ManagementHub.Storage.Services;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Internal;
@@ -66,9 +67,16 @@ public static class DbServiceCollectionExtentions
 		if (inMemoryStorage)
 		{
 			// NOTE: this storage is deleted when application shuts down.
+			var connectionString = new SqliteConnectionStringBuilder
+			{
+				DataSource = $"managementhub-{Guid.NewGuid():N}",
+				Mode = SqliteOpenMode.Memory,
+				Cache = SqliteCacheMode.Shared,
+				Pooling = false,
+			}.ToString();
 			services.AddDbContext<ManagementHubDbContext>((options) =>
 			{
-				options.UseSqlite("DataSource=:memory:");
+				options.UseSqlite(connectionString);
 				options.EnableSensitiveDataLogging();
 				options.EnableDetailedErrors();
 			});
