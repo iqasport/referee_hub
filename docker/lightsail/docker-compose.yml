@@ -88,15 +88,8 @@ services:
       - "80:80"
     volumes:
       - certs:/etc/letsencrypt
-    entrypoint: ["/bin/sh", "-c"]
-    command: >-
-      certbot certonly --standalone --non-interactive --agree-tos
-      --email "$${CERTBOT_EMAIL}" --cert-name "$${TLS_CERT_NAME}"
-      -d "$${APP_DOMAIN}" --keep-until-expiring;
-      while :; do
-        certbot renew --standalone --non-interactive;
-        sleep 12h;
-      done
+      - ./certbot-entrypoint.sh:/usr/local/bin/certbot-entrypoint.sh:ro
+    entrypoint: ["/bin/sh", "/usr/local/bin/certbot-entrypoint.sh"]
     healthcheck:
       test: ["CMD-SHELL", "test -s /etc/letsencrypt/live/$$TLS_CERT_NAME/fullchain.pem"]
       interval: 30s
