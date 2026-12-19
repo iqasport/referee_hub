@@ -1,6 +1,12 @@
 # Lightsail Compose stack
 
-This stack is a separate deployment target; it does not change the Elastic Beanstalk Compose file. In Coolify, configure a Docker Compose resource for `docker/lightsail/docker-compose.yml` and turn off deploy-on-push. Select Custom (None) for the Coolify server proxy and stop its integrated proxy so the app can bind directly to host port 443 and Certbot can bind port 80. Coolify still manages the resource's environment variables and deployment trigger. The dashboard remains available on port 8000, but keep that port and its realtime/terminal ports private. For an HTTPS dashboard URL without competing for the app's ports, use Tailscale Serve for private admin access or Cloudflare Tunnel with Access for a protected hostname; neither needs to proxy app traffic.
+This stack is a separate deployment target; it does not change the Elastic Beanstalk Compose file. In Coolify, configure a Docker Compose resource for `docker/lightsail/docker-compose.yml`, preserve the repository during deployment (the Postgres and Certbot init scripts are mounted from it), and turn off deploy-on-push. Select Custom (None) for the Coolify server proxy and stop its integrated proxy so the app can bind directly to host port 443 and Certbot can bind port 80. Coolify still manages the resource's environment variables and deployment trigger. The dashboard remains available on port 8000, but keep that port and its realtime/terminal ports private. For an HTTPS dashboard URL without competing for the app's ports, use Tailscale Serve for private admin access or Cloudflare Tunnel with Access for a protected hostname; neither needs to proxy app traffic.
+
+## Bootstrap a Lightsail Ubuntu host
+
+Choose Ubuntu 24.04 LTS when creating the Lightsail instance. Paste the contents of [`bootstrap.sh`](bootstrap.sh) into the instance's optional launch script/user data field. It installs Docker Engine with the Compose plugin, installs `cloudflared`, and runs Coolify's official installer. The script expects root and stops if the image is not Ubuntu 24.04 LTS. It does not configure a Cloudflare tunnel or include its secret token; create the tunnel and Access policy in Cloudflare after the instance starts, then connect `cloudflared` using the tunnel token.
+
+Coolify's published minimum is 2 CPU cores, 2 GB RAM, and 10 GB free disk. That is the minimum for Coolify itself; this host will also run the app, PostgreSQL, and Redis. The $10 2 GB plan is suitable for an initial trial, but monitor memory and disk during deployment and rehearsal. Move to a larger plan before production if the host approaches its limits. Lightsail resizing uses a snapshot to create a replacement instance, so keep the database volume backed up separately as well.
 
 ## Secure the Coolify dashboard with Cloudflare Tunnel
 
@@ -15,7 +21,7 @@ If Cloudflare Access protects the dashboard hostname used by GitHub Actions, cre
 Set these variables in the Coolify resource before the first deployment:
 
 - `APP_IMAGE_TAG` (optional; defaults to `latest`)
-- `APP_DOMAIN`, `TLS_CERT_NAME`, and `CERTBOT_EMAIL` (Kestrel TLS certificate)
+- `APP_DOMAIN` (the public .NET app hostname requested from Certbot), `TLS_CERT_NAME` (the certificate name used by Certbot and Kestrel's certificate file paths), and `CERTBOT_EMAIL`
 - `POSTGRES_MAJOR` (required; set to the confirmed production RDS PostgreSQL major version)
 - `POSTGRES_DB`
 - `POSTGRES_ADMIN_USERNAME` and `POSTGRES_ADMIN_PASSWORD` (bootstrap/database administration only)
