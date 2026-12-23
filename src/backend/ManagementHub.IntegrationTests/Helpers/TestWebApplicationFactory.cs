@@ -28,10 +28,10 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
 	/// </summary>
 	public InMemoryEmailSender EmailSender { get; } = new();
 
-	protected override IWebHostBuilder CreateWebHostBuilder()
+	protected override IHostBuilder CreateHostBuilder()
 	{
-		// Explicitly call your Program's CreateWebHostBuilder with empty args
-		return Program.CreateWebHostBuilder(Array.Empty<string>());
+		// Explicitly call your Program's CreateHostBuilder with empty args
+		return Program.CreateHostBuilder(Array.Empty<string>());
 	}
 
 	protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -94,8 +94,7 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
 	/// </summary>
 	public async Task InitializeAsync()
 	{
-		this._postgresContainer = new PostgreSqlBuilder()
-			.WithImage("postgres:16-alpine")
+		this._postgresContainer = new PostgreSqlBuilder("postgres:16-alpine")
 			.WithDatabase(DatabaseName)
 			.WithUsername(Username)
 			.WithPassword(Password)

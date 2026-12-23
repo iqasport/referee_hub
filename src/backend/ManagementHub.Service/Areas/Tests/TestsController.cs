@@ -1,6 +1,5 @@
-﻿using System.Globalization;
+using System.Globalization;
 using CsvHelper;
-using CsvHelper.Configuration;
 using ManagementHub.Models.Abstraction.Commands.Import;
 using ManagementHub.Models.Abstraction.Contexts.Providers;
 using ManagementHub.Models.Domain.Language;
@@ -18,7 +17,7 @@ namespace ManagementHub.Service.Areas.Tests;
 
 [Route("api/admin/[controller]")]
 [ApiController]
-public class TestsController : ControllerBase
+public partial class TestsController : ControllerBase
 {
 	private readonly IImportTestQuestions importTestQuestions;
 	private readonly ManagementHubDbContext dbContext; // TODO: should I move this to the Storage project?
@@ -150,7 +149,7 @@ public class TestsController : ControllerBase
 		using (var reader = new StreamReader(this.HttpContext.Request.Body, leaveOpen: true))
 		{
 			// this function is applied to both CSV headers and the model properties
-			PrepareHeaderForMatch columnNameUnifier = args =>
+			Func<string, string> columnNameUnifier = header =>
 			{
 				var columnAliases = new Dictionary<string, string>(StringComparer.InvariantCultureIgnoreCase)
 				{
@@ -163,7 +162,6 @@ public class TestsController : ControllerBase
 					["Answer"] = nameof(TestQuestionRecord.CorrectAnswer),
 				};
 
-				string header = args.Header;
 				if (columnAliases.TryGetValue(header, out var mappedHeader))
 				{
 					header = mappedHeader;
@@ -171,14 +169,13 @@ public class TestsController : ControllerBase
 
 				return header.ToLower();
 			};
-			using (var csv = new CsvReader(reader, new CsvConfiguration(CultureInfo.InvariantCulture)
+			using (var csv = CsvReader.Create(reader, new CsvReaderOptions
 			{
-				HasHeaderRecord = true,
-				PrepareHeaderForMatch = columnNameUnifier,
-			}))
+				FormatProvider = CultureInfo.InvariantCulture,
+				HasHeader = true,
+				NormalizeHeaderName = columnNameUnifier,
+			}, leaveOpen: true))
 			{
-				csv.Context.RegisterClassMap<TestQuestionRecordMap>();
-
 				var records = await csv.GetRecordsAsync<TestQuestionRecord>().ToListAsync();
 
 				foreach (var record in records)
@@ -258,20 +255,19 @@ public class TestsController : ControllerBase
 		await this.dbContext.SaveChangesAsync();
 	}
 
-	public sealed class TestQuestionRecordMap : ClassMap<TestQuestionRecord>
+	[CsvRecordMap(typeof(TestQuestionRecord))]
+	public partial class TestQuestionRecordMap
 	{
-		public TestQuestionRecordMap()
-		{
-			this.Map(m => m.SequenceNum);
-			this.Map(m => m.Question);
-			this.Map(m => m.Feedback).Optional();
-			this.Map(m => m.Answer1);
-			this.Map(m => m.Answer2);
-			this.Map(m => m.Answer3);
-			this.Map(m => m.Answer4);
-			// Either one of the below must be present
-			this.Map(m => m.CorrectAnswer).Optional();
-			this.Map(m => m.Correct).Optional();
-		}
+		public int SequenceNum { get; set; }
+		public string Question { get; set; } = string.Empty;
+		[CsvColumn(Optional = true)] public string? Feedback { get; set; }
+		public string Answer1 { get; set; } = string.Empty;
+		public string Answer2 { get; set; } = string.Empty;
+		public string Answer3 { get; set; } = string.Empty;
+		public string Answer4 { get; set; } = string.Empty;
+		[CsvColumn(Optional = true)] public bool Disabled { get; set; }
+		// Either one of the below must be present.
+		[CsvColumn(Optional = true)] public string CorrectAnswer { get; set; } = string.Empty;
+		[CsvColumn(Optional = true)] public int Correct { get; set; }
 	}
 }

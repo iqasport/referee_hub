@@ -14,7 +14,7 @@ public class CleanupStaleGenderDataJob : BackgroundService
 			"CleanupStaleGenderData",
 			cmd => cmd.CleanupStaleGenderDataAsync(default),
 			Cron.Daily, // Run daily
-			TimeZoneInfo.Utc);
+			new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
 
 		return Task.CompletedTask;
 	}

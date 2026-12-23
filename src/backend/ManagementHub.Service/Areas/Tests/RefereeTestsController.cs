@@ -1,7 +1,8 @@
-﻿using Hangfire;
+using Hangfire;
 using ManagementHub.Models.Abstraction.Commands.Mailers;
 using ManagementHub.Models.Abstraction.Commands.Tests;
 using ManagementHub.Models.Abstraction.Contexts.Providers;
+using ManagementHub.Models.Domain.Notification;
 using ManagementHub.Models.Domain.Tests;
 using ManagementHub.Models.Domain.Tests.Policies;
 using ManagementHub.Models.Enums;
@@ -12,10 +13,9 @@ using ManagementHub.Service.Authorization;
 using ManagementHub.Service.Contexts;
 using ManagementHub.Service.Extensions;
 using ManagementHub.Service.Services;
-using ManagementHub.Models.Domain.Notification;
 using ManagementHub.Storage;
-using ManagementHub.Storage.Extensions;
 using ManagementHub.Storage.Database.Transactions;
+using ManagementHub.Storage.Extensions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -169,7 +169,7 @@ public class RefereeTestsController : ControllerBase
 			{
 				QuestionId = q.QuestionId.Id,
 				HtmlText = q.HtmlText,
-				Answers = q.Answers.Shuffle().Select(a => new RefereeTestStartModel.Answer
+				Answers = ManagementHub.Models.Misc.EnumerableExtensions.Shuffle(q.Answers).Select(a => new RefereeTestStartModel.Answer
 				{
 					AnswerId = a.AnswerId.Id,
 					HtmlText = a.HtmlText,

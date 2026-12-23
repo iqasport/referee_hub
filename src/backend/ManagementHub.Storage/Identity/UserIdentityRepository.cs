@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Threading;
@@ -75,9 +75,9 @@ public class UserIdentityRepository : IUserIdentityRepository
 	public Task SetLastLoginTime(UserIdentity user, CancellationToken cancellationToken) =>
 		this.UpdateUser(u => u.SetProperty(dbUser => dbUser.LastSignInAt, DateTime.UtcNow), user, cancellationToken);
 
-	private async Task UpdateUser(Expression<Func<SetPropertyCalls<User>, SetPropertyCalls<User>>> updater, UserIdentity user, CancellationToken cancellationToken)
+	private async Task UpdateUser(Action<UpdateSettersBuilder<User>> updater, UserIdentity user, CancellationToken cancellationToken)
 	{
 		await this.dbContext.Users.Where(u => u.Email == user.UserEmail.Value)
-			.ExecuteUpdateAsync([updater, u => u.SetProperty(x => x.UpdatedAt, DateTime.UtcNow)], cancellationToken);
+			.ExecuteUpdateAsync(builder => { updater(builder); builder.SetProperty(x => x.UpdatedAt, DateTime.UtcNow); }, cancellationToken);
 	}
 }
