@@ -1,6 +1,6 @@
+using System.Collections.Generic;
 using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
-using System.Collections.Generic;
 
 namespace ManagementHub.Service.Swagger;
 

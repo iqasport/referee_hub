@@ -63,7 +63,7 @@ public partial class ExportRefereesToCsv : IExportRefereesToCsv
 	}
 
 	[CsvRecord]
- public partial class CsvRow
+	public partial class CsvRow
 	{
 		public required string Name { get; set; }
 		public required string Teams { get; set; }
