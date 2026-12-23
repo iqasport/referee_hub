@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
@@ -14,7 +15,7 @@ using ManagementHub.Models.Domain.User;
 using ManagementHub.Serialization.General;
 using ManagementHub.Serialization.Identifiers;
 using ManagementHub.Serialization.Roles;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace ManagementHub.Serialization;
@@ -54,29 +55,29 @@ public static class DefaultJsonSerialization
 
 	public static SwaggerGenOptions MapSwaggerTypes(SwaggerGenOptions options)
 	{
-		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(UserIdentifier), () => new OpenApiSchema { Type = "string" });
-		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(NotificationIdentifier), () => new OpenApiSchema { Type = "string" });
-		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(TestIdentifier), () => new OpenApiSchema { Type = "string" });
-		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(TestAttemptIdentifier), () => new OpenApiSchema { Type = "string" });
-		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(LanguageIdentifier), () => new OpenApiSchema { Type = "string" });
-		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(NgbIdentifier), () => new OpenApiSchema { Type = "string" });
-		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(TeamIdentifier), () => new OpenApiSchema { Type = "string" });
-		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(TournamentIdentifier), () => new OpenApiSchema { Type = "string" });
-		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(TournamentParticipantIdentifier), () => new OpenApiSchema { Type = "string" });
+		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(UserIdentifier), () => new OpenApiSchema { Type = JsonSchemaType.String });
+		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(NotificationIdentifier), () => new OpenApiSchema { Type = JsonSchemaType.String });
+		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(TestIdentifier), () => new OpenApiSchema { Type = JsonSchemaType.String });
+		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(TestAttemptIdentifier), () => new OpenApiSchema { Type = JsonSchemaType.String });
+		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(LanguageIdentifier), () => new OpenApiSchema { Type = JsonSchemaType.String });
+		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(NgbIdentifier), () => new OpenApiSchema { Type = JsonSchemaType.String });
+		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(TeamIdentifier), () => new OpenApiSchema { Type = JsonSchemaType.String });
+		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(TournamentIdentifier), () => new OpenApiSchema { Type = JsonSchemaType.String });
+		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(TournamentParticipantIdentifier), () => new OpenApiSchema { Type = JsonSchemaType.String });
 		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(IUserRole), () =>
 		{
 			return new OpenApiSchema
 			{
-				Type = "object",
-				Properties =
+				Type = JsonSchemaType.Object,
+				Properties = new Dictionary<string, IOpenApiSchema>
 				{
-					[UserRoleJsonConverter.RolePropertyName] = new OpenApiSchema { Type = "string" }
+					[UserRoleJsonConverter.RolePropertyName] = new OpenApiSchema { Type = JsonSchemaType.String }
 				}
 			};
 		});
-		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(Percentage), () => new OpenApiSchema { Type = "number" });
-		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(TimeSpan), () => new OpenApiSchema { Type = "string" });
-		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(DateOnly), () => new OpenApiSchema { Type = "string" });
+		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(Percentage), () => new OpenApiSchema { Type = JsonSchemaType.Number });
+		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(TimeSpan), () => new OpenApiSchema { Type = JsonSchemaType.String });
+		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(DateOnly), () => new OpenApiSchema { Type = JsonSchemaType.String });
 
 		return options;
 	}

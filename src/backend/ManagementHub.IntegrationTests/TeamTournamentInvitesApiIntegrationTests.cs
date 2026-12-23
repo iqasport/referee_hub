@@ -109,7 +109,7 @@ public class TeamTournamentInvitesApiIntegrationTests : IClassFixture<TestWebApp
 
 		var invitesJson = await getInvitesResponse.Content.ReadFromJsonAsync<JsonElement>();
 		var invitesList = invitesJson.EnumerateArray().ToList();
-		invitesList.Should().HaveCountGreaterOrEqualTo(1, "there should be at least one invite for the Yankees team");
+		invitesList.Should().HaveCountGreaterThanOrEqualTo(1, "there should be at least one invite for the Yankees team");
 	}
 
 	[Fact]
@@ -141,7 +141,7 @@ public class TeamTournamentInvitesApiIntegrationTests : IClassFixture<TestWebApp
 
 		var invitesJson = await getInvitesResponse.Content.ReadFromJsonAsync<JsonElement>();
 		var invitesList = invitesJson.EnumerateArray().ToList();
-		invitesList.Should().HaveCountGreaterOrEqualTo(2,
+		invitesList.Should().HaveCountGreaterThanOrEqualTo(2,
 			"there should be at least two invites for the Yankees team");
 	}
 

@@ -13,7 +13,7 @@ public class EnsureDailyPublicTournamentSnapshot : BackgroundService
 			"RefreshPublicTournamentSnapshot",
 			cmd => cmd.RefreshPublicTournamentSnapshot(default),
 			Cron.Daily,
-			TimeZoneInfo.Utc);
+			new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
 
 		return Task.CompletedTask;
 	}

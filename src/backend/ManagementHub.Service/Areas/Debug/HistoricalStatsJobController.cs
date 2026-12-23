@@ -41,7 +41,7 @@ public class HistoricalStatsJobController
 			"CreateNgbStatsSnapshot",
 			cmd => cmd.CreateNgbStatsSnapshot(NgbConstraint.Any, default),
 			"0 3 1 * *", // run on the first day of every month at 3:00 UTC
-			TimeZoneInfo.Utc);
+			new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
 		return Task.CompletedTask;
 	}
 }

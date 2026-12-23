@@ -1,8 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
+
 using System.IO;
 using System.IO.Pipes;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using ManagementHub.Models.Abstraction.Commands.Export;
@@ -29,7 +30,10 @@ public static class ExportExtensions
 	{
 		var writeStream = new AnonymousPipeServerStream(PipeDirection.Out);
 		var readStream = new AnonymousPipeClientStream(PipeDirection.In, writeStream.GetClientHandleAsString());
-		var csvStream = new CsvHelper.CsvWriter(new StreamWriter(writeStream), CultureInfo.InvariantCulture);
+		var csvStream = CsvHelper.CsvWriter.Create(new StreamWriter(writeStream), new CsvHelper.CsvWriterOptions
+		{
+			FormatProvider = CultureInfo.InvariantCulture,
+		});
 
 		_ = Task.Run(async () =>
 		{
@@ -39,7 +43,7 @@ public static class ExportExtensions
 				await foreach (var item in source)
 				{
 					cancellationToken.ThrowIfCancellationRequested();
-					await csvStream.NextRecordAsync();
+					await csvStream.EndRecordAsync(cancellationToken);
 					csvStream.WriteRecord<TOutput>(selector(item));
 				}
 

@@ -1,4 +1,4 @@
-﻿using Hangfire;
+using Hangfire;
 using ManagementHub.Models.Abstraction.Commands.Mailers;
 using ManagementHub.Models.Abstraction.Commands.Tests;
 using ManagementHub.Models.Abstraction.Contexts.Providers;
@@ -169,7 +169,7 @@ public class RefereeTestsController : ControllerBase
 			{
 				QuestionId = q.QuestionId.Id,
 				HtmlText = q.HtmlText,
-				Answers = q.Answers.Shuffle().Select(a => new RefereeTestStartModel.Answer
+				Answers = ManagementHub.Models.Misc.EnumerableExtensions.Shuffle(q.Answers).Select(a => new RefereeTestStartModel.Answer
 				{
 					AnswerId = a.AnswerId.Id,
 					HtmlText = a.HtmlText,
