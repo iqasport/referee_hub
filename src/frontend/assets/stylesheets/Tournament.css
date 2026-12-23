@@ -848,6 +848,7 @@
 }
 
 .tc-event-more { padding-left: 2px; color: #6b7280; font-size: 0.65rem; }
+.tc-practice-chip { background: #fff; color: #1f2937; border: 1px solid #6b7280; }
 
 .tc-empty-month,
 .tc-event-panel {
@@ -867,6 +868,203 @@
 .tc-event-item { padding: 0.75rem 1rem; border-bottom: 1px solid #f3f4f6; cursor: pointer; }
 .tc-event-item:last-child { border-bottom: 0; }
 .tc-event-item:hover { background: #f0fdf4; }
+.tc-practice-item { background: #f9fafb; border-left: 3px solid #6b7280; }
+.tc-practice-item:hover { background: #f3f4f6; }
+.tc-event-static { cursor: default; }
+.practice-list { margin: 1.5rem auto; width: 80%; }
+.practice-list h2 { font-size: 1.25rem; font-weight: 600; margin-bottom: 0.75rem; }
+.practice-list-item { background: #fff; border: 1px solid #dbe2ed; border-left: 4px solid #6b7280; border-radius: 0.5rem; padding: 1rem 1.25rem; color: #1f2937; }
+.practice-list-item h3 { font-weight: 700; font-size: 1.125rem; margin-top: 0.25rem; color: #2f3f57; }
+.practice-list-label { display: inline-block; font-weight: 600; font-size: 0.75rem; padding: 0.125rem 0.5rem; background: #f3f4f6; border: 1px solid #d1d5db; border-radius: 0.25rem; }
+.practice-list-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.75rem; }
+.practice-list-heading h2 { margin-bottom: 0; }
+.practice-list-heading p, .practice-item-help { font-size: 0.875rem; color: #4b5563; }
+.practice-list-count { font-size: 0.875rem; color: #4b5563; margin-left: 0.5rem; }
+.practice-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; align-items: start; }
+.practice-card-grid .practice-list-item { width: 100%; max-width: 360px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08); overflow-wrap: anywhere; }
+.practice-item-header { display: flex; flex-direction: column; gap: 0.75rem; }
+.practice-item-team { color: #4b5563; font-size: 0.875rem; margin-top: 0.125rem; }
+.practice-item-time { text-align: left; font-size: 0.875rem; font-weight: 600; }
+.practice-item-zone { display: block; font-size: 0.8125rem; font-weight: 400; color: #4b5563; margin-top: 0.125rem; }
+.practice-item-location { margin-top: 0.5rem; color: #4b5563; font-size: 0.875rem; }
+.practice-item-location svg { margin-right: 0.25rem; }
+.practice-attendance-summary { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.75rem; font-size: 0.8125rem; }
+.practice-attendance-summary > span { padding: 0.25rem 0.5rem; border: 1px solid #d1d5db; border-radius: 0.375rem; background: #f9fafb; }
+.practice-attendance-summary .practice-attendance-going { color: #166534; background: #f0fdf4; border-color: #86efac; font-weight: 700; }
+.practice-attendance-toggle { margin-top: 0.5rem; }
+.practice-attendance-panel { max-height: 20rem; overflow-y: auto; }
+.practice-attendance-groups section + section { margin-top: 0.75rem; }
+.practice-attendance-groups h4 { font-size: 0.875rem; margin-bottom: 0.25rem; }
+.practice-attendance-groups .practice-list-label { margin-left: 0.5rem; }
+.practice-item-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 0.75rem; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid #e5e7eb; }
+.practice-response { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; font-size: 0.875rem; font-weight: 600; }
+.practice-response-buttons, .practice-secondary-actions, .practice-management-actions, .practice-cancel-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+.practice-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #9ca3af;
+  border-radius: 0.375rem;
+  background: #fff;
+  color: #2f3f57;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.practice-action:hover:not(:disabled) { background: #e3f0ff; border-color: #2f3f57; }
+.practice-action:focus-visible { outline: 2px solid #297ee2; outline-offset: 2px; }
+.practice-action:disabled { opacity: 0.5; cursor: not-allowed; }
+.practice-response-buttons .practice-action[aria-pressed="true"][data-response="Yes"] { color: #fff; background: #15803d; border-color: #15803d; }
+.practice-response-buttons .practice-action[aria-pressed="true"][data-response="No"] { color: #fff; background: #b91c1c; border-color: #b91c1c; }
+.practice-response-buttons .practice-action[aria-pressed="true"][data-response="Maybe"] { color: #713f12; background: #fef08a; border-color: #ca8a04; }
+.practice-action[aria-expanded="true"] { background: #e3f0ff; border-color: #2f3f57; }
+.practice-action-danger { color: #991b1b; border-color: #fca5a5; }
+.practice-action-danger:hover:not(:disabled) { color: #991b1b; background: #fee2e2; border-color: #991b1b; }
+.practice-item-panel { margin-top: 0.75rem; padding: 1rem; background: #f9fafb; border: 1px solid #dbe2ed; border-radius: 0.375rem; }
+.practice-item-panel h4 { font-weight: 700; margin-bottom: 0.75rem; }
+.practice-item-panel ul { margin-top: 0.75rem; font-size: 0.875rem; }
+.practice-item-panel li { padding: 0.375rem 0; border-bottom: 1px solid #e5e7eb; }
+.practice-guest-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem; margin-top: 1rem; }
+.practice-guest-form label { flex: 1; min-width: 12rem; font-size: 0.875rem; font-weight: 600; }
+.practice-guest-form .form-input, .practice-reminder-form .form-select { display: block; width: 100%; min-height: 2.5rem; margin-top: 0.375rem; border: 1px solid #9ca3af; border-radius: 0.375rem; font-weight: 400; }
+.practice-guest-form p, .practice-guest-form [role] { width: 100%; }
+.practice-cancel-actions { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #e5e7eb; }
+.practice-item-error { margin-top: 0.5rem; color: #991b1b; font-size: 0.875rem; }
+.practice-reminder-form > label { display: block; max-width: 20rem; font-weight: 600; font-size: 0.875rem; }
+.practice-reminder-form fieldset { margin-top: 0.75rem; }
+.practice-reminder-form fieldset label { display: inline-flex; align-items: center; gap: 0.375rem; margin-right: 1rem; }
+.practice-reminder-form .practice-action { margin-top: 0.75rem; }
+.practice-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0; font-size: 0.875rem; color: #4b5563; }
+.practice-pagination-actions { display: flex; align-items: center; gap: 0.75rem; }
+.practice-invite-link { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #e5e7eb; }
+.practice-invite-link .practice-action { margin-top: 0.5rem; }
+.practice-invite-link label { display: block; margin-top: 0.5rem; font-size: 0.875rem; font-weight: 600; }
+.practice-invite-link .form-input { display: block; width: 100%; min-width: 0; border: 1px solid #9ca3af; border-radius: 0.375rem; margin-top: 0.375rem; }
+.practice-invitation-page { max-width: 720px; margin: 2rem auto; padding: 1.5rem; background: #fff; border: 1px solid #dbe2ed; border-radius: 0.8rem; }
+.practice-invitation-page h1 { font-size: 1.5rem; font-weight: 700; color: #2f3f57; }
+.practice-invitation-page > p, .practice-invitation-page > div { margin: 1rem 0; }
+.practice-invitation-page > .practice-action { margin: 1rem 0.5rem 0 0; }
+.practice-invitation-page .practice-list { width: 100%; }
+
+@media (max-width: 640px) {
+  .practice-card-grid { grid-template-columns: minmax(0, 1fr); }
+  .practice-card-grid .practice-list-item { max-width: none; }
+  .practice-list { width: calc(100% - 2rem); }
+  .practice-list-item { padding: 1rem; }
+  .practice-item-header { gap: 0.5rem; }
+  .practice-secondary-actions { width: 100%; }
+}
+
+.practice-schedule-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.practice-schedule-modal {
+  width: 100%;
+  max-width: 640px;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  border-radius: 0.8rem;
+  background: #fff;
+  color: #1f2937;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
+}
+
+.practice-schedule-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1.5rem;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.practice-schedule-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.5rem;
+  background: #e3f0ff;
+  color: #2f3f57;
+}
+
+.practice-schedule-header h3 { font-size: 1.25rem; font-weight: 700; color: #2f3f57; }
+.practice-schedule-header p { margin-top: 0.25rem; color: #4b5563; font-size: 0.875rem; }
+.practice-schedule-close { margin-left: auto; padding: 0.5rem; color: #4b5563; border-radius: 0.25rem; }
+.practice-schedule-close:hover { background: #f3f4f6; }
+.practice-schedule-close:focus-visible { outline: 2px solid #297ee2; outline-offset: 2px; }
+.practice-schedule-body { padding: 1.5rem; }
+.practice-schedule-section { min-width: 0; margin-bottom: 1.5rem; }
+.practice-schedule-section legend { margin-bottom: 0.75rem; font-weight: 700; color: #2f3f57; }
+.practice-schedule-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.practice-schedule-wide { grid-column: 1 / -1; }
+.practice-schedule-modal label { display: block; font-size: 0.875rem; font-weight: 600; }
+.practice-schedule-optional { color: #4b5563; font-weight: 400; }
+
+.practice-schedule-modal .form-input,
+.practice-schedule-modal .form-select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  margin-top: 0.375rem;
+  border: 1px solid #9ca3af;
+  border-radius: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  font-weight: 400;
+  background-color: #fff;
+}
+
+.practice-schedule-modal .form-select { padding-right: 2rem; }
+.practice-schedule-modal input:focus,
+.practice-schedule-modal select:focus,
+.practice-schedule-modal textarea:focus { outline: 2px solid #297ee2; outline-offset: 2px; }
+.practice-schedule-modal .practice-edit-scope-option { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.75rem; border: 1px solid #d1d5db; border-radius: 0.375rem; margin-bottom: 0.5rem; cursor: pointer; background: #fff; }
+.practice-edit-scope-option input { flex-shrink: 0; margin-top: 0.125rem; }
+.practice-edit-scope-help { display: block; margin-top: 0.25rem; font-size: 0.8125rem; font-weight: 400; color: #4b5563; }
+.practice-schedule-modal .practice-edit-scope-selected { background: #e3f0ff; border-color: #297ee2; }
+.practice-schedule-help { margin-top: 0.5rem; font-size: 0.8125rem; line-height: 1.5; color: #4b5563; }
+.practice-schedule-repeat { margin-bottom: 0; padding: 1rem; border: 1px solid #dbe2ed; border-radius: 0.5rem; background: #f9fafb; }
+.practice-schedule-repeat legend { padding: 0 0.25rem; margin-bottom: 0; }
+.practice-schedule-modal .practice-schedule-repeat-toggle { display: flex; align-items: center; gap: 0.625rem; cursor: pointer; }
+.practice-schedule-repeat-end { margin-top: 1rem; }
+.practice-schedule-repeat-end .form-input { max-width: 16rem; }
+
+.practice-schedule-footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+  border-top: 1px solid #e5e7eb;
+  background: #fff;
+}
+
+.practice-schedule-footer p { color: #4b5563; font-size: 0.875rem; }
+.practice-schedule-actions { display: flex; gap: 0.5rem; }
+
+@media (max-width: 480px) {
+  .practice-schedule-header, .practice-schedule-body { padding: 1rem; }
+  .practice-schedule-fields { grid-template-columns: minmax(0, 1fr); }
+  .practice-schedule-icon { display: none; }
+  .practice-schedule-footer { flex-wrap: wrap; padding: 1rem; }
+  .practice-schedule-actions { width: 100%; justify-content: flex-end; }
+}
 .tc-event-name { color: #111827; font-size: 0.875rem; font-weight: 600; }
 .tc-event-meta { margin-top: 2px; color: #6b7280; font-size: 0.75rem; }
 

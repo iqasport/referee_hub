@@ -8,7 +8,7 @@ import NotificationCenter from "./components/NotificationCenter/NotificationCent
 import Loader from "./components/Loader";
 import { getDefaultRedirect } from "./routeUtils";
 
-const PUBLIC_ROUTE_PATTERNS = [/^\/privacy\/?$/, /^\/tournaments\/?$/, /^\/tournaments\/[^/]+\/?$/];
+const PUBLIC_ROUTE_PATTERNS = [/^\/privacy\/?$/, /^\/tournaments\/?$/, /^\/tournaments\/[^/]+\/?$/, /^\/practice-invitation\/?$/];
 
 function getErrorStatus(error: unknown): number | undefined {
   if (!error || typeof error !== "object") {
@@ -31,26 +31,27 @@ const Tournament = lazy(() => import("./pages/Tournaments"));
 const TournamentDetails = lazy(() => import("./pages/Tournaments/TournamentId"));
 const TeamView = lazy(() => import("./pages/TeamView"));
 const TeamManagement = lazy(() => import("./pages/TeamManagement"));
+const PracticeInvitation = lazy(() => import("./pages/Tournaments/PracticeInvitation"));
 
 const isConcreteNgbId = (ngb: unknown): ngb is string => typeof ngb === "string" && ngb.length > 0 && ngb !== "ANY";
 type UserRole = { roleType?: string };
 type NgbAdminRole = UserRole & { ngb?: string };
 const isNgbAdminRole = (role: UserRole): role is NgbAdminRole => role.roleType === "NgbAdmin";
+const isPublicPath = (pathname: string) => PUBLIC_ROUTE_PATTERNS.some((pattern) => pattern.test(pathname));
 
-const AppContent = () => {
-  const isPublicRoute = PUBLIC_ROUTE_PATTERNS.some((pattern) => pattern.test(window.location.pathname));
-  const bugsnagEnabled = Boolean(process.env.BUGSNAG_API_KEY);
+type CurrentUser = ReturnType<typeof useCurrentUser>["currentUser"];
+
+const useAppSideEffects = (
+  currentUser: CurrentUser,
+  roles: string[],
+  ownedNgbIds: string[],
+  isPublicRoute: boolean,
+  bugsnagEnabled: boolean,
+  error: unknown,
+  isError: boolean,
+  isLoading: boolean,
+) => {
   const [redirectTo, setRedirectTo] = useState<string>();
-  const { currentUser, error, isError, isLoading } = useCurrentUser();
-  const roles = currentUser?.roles?.map((r) => r.roleType).filter((r): r is string => typeof r === "string") ?? [];
-
-  const ownedNgbIds = currentUser?.roles
-    ?.filter(isNgbAdminRole)
-    .map((r) => r.ngb)
-    .filter(isConcreteNgbId) ?? [];
-
-  const shouldShowSignInButton = isPublicRoute && !isLoading && !currentUser;
-
   useEffect(() => {
     const status = getErrorStatus(error);
     const shouldRedirectToSignIn = status === 401 || status === 403;
@@ -72,49 +73,103 @@ const AppContent = () => {
     }
   }, [bugsnagEnabled, currentUser?.userId]);
 
+  return redirectTo;
+};
+
+interface AppHeaderProps {
+  currentUser: CurrentUser;
+  roles: string[];
+  ownedNgbIds: string[];
+  isPublicRoute: boolean;
+  isLoading: boolean;
+}
+
+const AppHeader: React.FC<AppHeaderProps> = ({ currentUser, roles, ownedNgbIds, isPublicRoute, isLoading }) => {
+  const shouldShowSignInButton = isPublicRoute && !isLoading && !currentUser;
+  const signInHref =
+    window.location.pathname === "/practice-invitation"
+      ? `/sign_in?returnUrl=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`
+      : "/sign_in";
+
+  return (
+    <div className="bg-navy-blue text-right text-white py-3 px-10 flex items-center justify-end">
+      <p className="flex-shrink mx-8">Management Hub</p>
+      {shouldShowSignInButton && (
+        <a
+          href={signInHref}
+          className="inline-flex items-center px-4 py-2 mr-4 text-sm font-semibold rounded bg-white text-navy-blue hover:bg-gray-100"
+        >
+          Sign In
+        </a>
+      )}
+      {currentUser && <NotificationCenter currentUserId={currentUser.userId ?? ""} />}
+      {currentUser && (
+        <Avatar
+          firstName={currentUser.firstName ?? ""}
+          lastName={currentUser.lastName ?? ""}
+          roles={roles}
+          userId={currentUser.userId ?? ""}
+          ownedNgbId={ownedNgbIds[0]}
+          enabledFeatures={[]}
+        />
+      )}
+    </div>
+  );
+};
+
+const AppRoutes: React.FC<{ redirectTo?: string }> = ({ redirectTo }) => (
+  <Routes>
+    <Route path="/" element={(redirectTo && <Navigate to={redirectTo} replace />) || <></>} />
+    <Route path="/privacy" element={<PrivacyPolicy />} />
+    <Route path="/referees/:refereeId" element={<RefereeProfile />} />
+    <Route path="/admin" element={<Admin />} />
+    <Route path="/admin/tests/:testId" element={<Test />} />
+    <Route path="/referees/:refereeId/tests/:testId" element={<StartTest />} />
+    <Route path="/national_governing_bodies/:ngbId" element={<NgbProfile />} />
+    <Route path="/import/:importScope/:scopeId" element={<ImportWizard />} />
+    <Route path="/referees/:refereeId/tests" element={<RefereeTests />} />
+    <Route path="/tournaments" element={<Tournament />} />
+    <Route path="/practice-invitation" element={<PracticeInvitation />} />
+    <Route path="/tournaments/:tournamentId" element={<TournamentDetails />} />
+    <Route path="/teams/:teamId" element={<TeamView />} />
+    <Route path="/teams/:teamId/manage" element={<TeamManagement />} />
+  </Routes>
+);
+
+const AppContent = () => {
+  const isPublicRoute = isPublicPath(window.location.pathname);
+  const bugsnagEnabled = Boolean(process.env.BUGSNAG_API_KEY);
+  const { currentUser, error, isError, isLoading } = useCurrentUser();
+  const roles = currentUser?.roles?.map((r) => r.roleType).filter((r): r is string => typeof r === "string") ?? [];
+  const ownedNgbIds = currentUser?.roles
+    ?.filter(isNgbAdminRole)
+    .map((r) => r.ngb)
+    .filter(isConcreteNgbId) ?? [];
+  const redirectTo = useAppSideEffects(
+    currentUser,
+    roles,
+    ownedNgbIds,
+    isPublicRoute,
+    bugsnagEnabled,
+    error,
+    isError,
+    isLoading,
+  );
+
   if (!isPublicRoute && isLoading === true) return <Loader />;
 
   return (
     <Suspense fallback={<Loader />}>
       <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <div>
-          <div className="bg-navy-blue text-right text-white py-3 px-10 flex items-center justify-end">
-            <p className="flex-shrink mx-8">Management Hub</p>
-            {shouldShowSignInButton && (
-              <a
-                href="/sign_in"
-                className="inline-flex items-center px-4 py-2 mr-4 text-sm font-semibold rounded bg-white text-navy-blue hover:bg-gray-100"
-              >
-                Sign In
-              </a>
-            )}
-            {currentUser && <NotificationCenter currentUserId={currentUser.userId ?? ""} />}
-            {currentUser && (
-              <Avatar
-                firstName={currentUser.firstName ?? ""}
-                lastName={currentUser.lastName ?? ""}
-                roles={roles}
-                userId={currentUser.userId ?? ""}
-                ownedNgbId={ownedNgbIds ? ownedNgbIds[0] : undefined}
-                enabledFeatures={[]}
-              />
-            )}
-          </div>
-          <Routes>
-            <Route path="/" element={(redirectTo && <Navigate to={redirectTo} replace />) || <></>} />
-            <Route path="/privacy" element={<PrivacyPolicy />} />
-            <Route path="/referees/:refereeId" element={<RefereeProfile />} />
-            <Route path="/admin" element={<Admin />} />
-            <Route path="/admin/tests/:testId" element={<Test />} />
-            <Route path="/referees/:refereeId/tests/:testId" element={<StartTest />} />
-            <Route path="/national_governing_bodies/:ngbId" element={<NgbProfile />} />
-            <Route path="/import/:importScope/:scopeId" element={<ImportWizard />} />
-            <Route path="/referees/:refereeId/tests" element={<RefereeTests />} />
-            <Route path="/tournaments" element={<Tournament />} />
-            <Route path="/tournaments/:tournamentId" element={<TournamentDetails />} />
-            <Route path="/teams/:teamId" element={<TeamView />} />
-            <Route path="/teams/:teamId/manage" element={<TeamManagement />} />
-          </Routes>
+          <AppHeader
+            currentUser={currentUser}
+            roles={roles}
+            ownedNgbIds={ownedNgbIds}
+            isPublicRoute={isPublicRoute}
+            isLoading={isLoading}
+          />
+          <AppRoutes redirectTo={redirectTo} />
         </div>
       </BrowserRouter>
     </Suspense>

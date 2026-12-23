@@ -1,12 +1,34 @@
 ﻿using System;
+using System.Text.Json;
+using ManagementHub.Models.Domain.Practices;
 using ManagementHub.Models.Domain.Tests;
 using ManagementHub.Models.Domain.User;
+using ManagementHub.Serialization;
 using Xunit;
 
 namespace ManagementHub.UnitTests.Domain;
 
 public class IdentifierTests
 {
+	[Fact]
+	public void PracticeId_RoundTripsThroughJson()
+	{
+		var id = PracticeIdentifier.NewPracticeId();
+		var json = JsonSerializer.Serialize(id, DefaultJsonSerialization.Options);
+
+		Assert.Equal(id, JsonSerializer.Deserialize<PracticeIdentifier>(json, DefaultJsonSerialization.Options));
+		Assert.Equal(id, PracticeIdentifier.Parse(id.ToString()));
+	}
+
+	[Theory]
+	[InlineData("PR_invalid")]
+	[InlineData("TR_01ARZ3NDEKTSV4RRFFQ69G5FAV")]
+	public void PracticeId_RejectsInvalidIdentifiers(string value)
+	{
+		Assert.False(PracticeIdentifier.TryParse(value, out _));
+		Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<PracticeIdentifier>($"\"{value}\"", DefaultJsonSerialization.Options));
+	}
+
 	[Theory]
 	[InlineData(1L, "U_aeaaaaaaaaaaaaaaaaaaaaaaaa")]
 	[InlineData(1746L, "U_2idaaaaaaaaaaaaaaaaaaaaaaa")]

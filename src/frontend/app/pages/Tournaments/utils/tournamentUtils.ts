@@ -24,7 +24,7 @@ export const applyTypeFilter = (tournaments: TournamentViewModel[], typeFilter: 
   return tournaments.filter((t) => t.type === typeFilter);
 };
 
-const HIDE_OLD_TOURNAMENTS_AFTER_DAYS = 30;
+export const HIDE_OLD_EVENTS_AFTER_DAYS = 30;
 
 export const applyRecencyFilter = (
   tournaments: TournamentViewModel[],
@@ -36,7 +36,7 @@ export const applyRecencyFilter = (
 
   const cutoffDate = new Date();
   cutoffDate.setHours(0, 0, 0, 0);
-  cutoffDate.setDate(cutoffDate.getDate() - HIDE_OLD_TOURNAMENTS_AFTER_DAYS);
+  cutoffDate.setDate(cutoffDate.getDate() - HIDE_OLD_EVENTS_AFTER_DAYS);
 
   return tournaments.filter((tournament) => {
     if (!tournament.endDate) {

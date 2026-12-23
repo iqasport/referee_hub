@@ -21,6 +21,15 @@ You can build the backend solution by invoking `dotnet build`.
 The main entry point is the `ManagementHub.Service` project which will also automatically
 build the frontend and include it in its output.
 
+### Development database
+
+With `Services:UseInMemoryDatabase` enabled, the application uses a temporary
+SQLite database shared by all database contexts in that application instance.
+A startup service keeps a connection open so the schema and seeded data survive
+between requests. Separate application instances use separate databases, and
+all data is discarded when the application stops. PostgreSQL configuration and
+migrations are used when this setting is disabled.
+
 ### Publishing a Docker image
 The backend with the frontend can be packaged together into a standalone Docker image.
 Simply invoke `dotnet publish --os linux --arch x64 -c Release -p:PublishProfile=DefaultContainer`.
