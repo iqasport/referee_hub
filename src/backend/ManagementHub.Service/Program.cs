@@ -73,7 +73,6 @@ public partial class Program
 
 				ConfigureDevelopmentTimeWebRoot(webBuilder);
 			});
-
 	}
 
 	[Conditional("DEBUG")]

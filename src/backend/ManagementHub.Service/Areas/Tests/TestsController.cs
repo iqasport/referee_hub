@@ -162,7 +162,6 @@ public partial class TestsController : ControllerBase
 					["Answer"] = nameof(TestQuestionRecord.CorrectAnswer),
 				};
 
-
 				if (columnAliases.TryGetValue(header, out var mappedHeader))
 				{
 					header = mappedHeader;
@@ -266,6 +265,7 @@ public partial class TestsController : ControllerBase
 		public string Answer2 { get; set; } = string.Empty;
 		public string Answer3 { get; set; } = string.Empty;
 		public string Answer4 { get; set; } = string.Empty;
+		[CsvColumn(Optional = true)] public bool Disabled { get; set; }
 		// Either one of the below must be present.
 		[CsvColumn(Optional = true)] public string CorrectAnswer { get; set; } = string.Empty;
 		[CsvColumn(Optional = true)] public int Correct { get; set; }

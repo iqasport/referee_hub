@@ -42,7 +42,6 @@ public static class ExportExtensions
 				await foreach (var item in source)
 				{
 					cancellationToken.ThrowIfCancellationRequested();
-					await csvStream.EndRecordAsync(cancellationToken);
 					csvStream.WriteRecord<TOutput>(selector(item));
 				}
 
