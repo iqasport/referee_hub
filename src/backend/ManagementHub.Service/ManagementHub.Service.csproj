@@ -53,7 +53,6 @@
   </Target>
   <Target Name="IncludeFrontendDist" AfterTargets="YarnBuild" Condition="Exists('$(FrontendProjectDir)\dist\index.html')">
     <ItemGroup>
-      <PackageReference Include="Microsoft.OpenApi" Version="3.11.1" />
       <FrontendFiles Include="$(FrontendProjectDir)\dist\**\*" />
       <Content Include="@(FrontendFiles)">
         <TargetPath>wwwroot/%(FrontendFiles.RecursiveDir)%(FrontendFiles.Filename)%(FrontendFiles.Extension)</TargetPath>
