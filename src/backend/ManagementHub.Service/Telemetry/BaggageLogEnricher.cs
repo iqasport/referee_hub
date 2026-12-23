@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Telemetry.Enrichment;
+using Microsoft.Extensions.Diagnostics.Enrichment;
 using OpenTelemetry;
 
 namespace ManagementHub.Service.Telemetry;
@@ -12,7 +12,7 @@ public class BaggageLogEnricher : ILogEnricher
 		this.baggageKey = baggageKey;
 	}
 
-	public void Enrich(IEnrichmentPropertyBag bag)
+	public void Enrich(IEnrichmentTagCollector bag)
 	{
 		var value = Baggage.GetBaggage(this.baggageKey);
 		if (value != null)

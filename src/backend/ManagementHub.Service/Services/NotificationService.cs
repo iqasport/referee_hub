@@ -13,8 +13,8 @@ using ManagementHub.Models.Enums;
 using ManagementHub.Service.Hubs;
 using ManagementHub.Storage;
 using ManagementHub.Storage.Extensions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
 using DomainNotification = ManagementHub.Models.Domain.Notification.Notification;
 using NotificationEntity = ManagementHub.Models.Data.Notification;
 

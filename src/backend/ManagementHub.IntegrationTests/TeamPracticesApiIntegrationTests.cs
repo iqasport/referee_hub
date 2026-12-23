@@ -23,6 +23,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Xunit;
 
 namespace ManagementHub.IntegrationTests;
@@ -551,7 +552,7 @@ public class TeamPracticesApiIntegrationTests
 
 		public PracticeWebApplicationFactory() => this.connection.Open();
 
-		protected override IWebHostBuilder CreateWebHostBuilder() => Program.CreateWebHostBuilder(Array.Empty<string>());
+		protected override IHostBuilder CreateHostBuilder() => Program.CreateHostBuilder(Array.Empty<string>());
 
 		protected override void ConfigureWebHost(IWebHostBuilder builder)
 		{

@@ -77,7 +77,7 @@ public class RefereesController : ControllerBase
 			.Distinct()
 			.ToArray();
 		var teamIdsWithInviteRecords = await this.GetTeamIdsWithInviteRecordAsync(requestedTeamIds, normalizedEmail);
-		
+
 		var shouldCreatePlayingTeamRequest = ShouldCreateTeamRequest(
 			requestedPlayingTeamId, currentPlayingTeamId, teamIdsWithInviteRecords);
 		var shouldCreateCoachingTeamRequest = ShouldCreateTeamRequest(
