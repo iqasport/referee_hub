@@ -3,7 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
-using CsvHelper.Configuration.Attributes;
+using CsvHelper;
 using ManagementHub.Models.Abstraction.Commands.Export;
 using ManagementHub.Models.Abstraction.Contexts;
 using ManagementHub.Models.Abstraction.Contexts.Providers;
@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ManagementHub.Processing.Export;
 
-public class ExportTeamsToCsv : IExportTeamsToCsv
+public partial class ExportTeamsToCsv : IExportTeamsToCsv
 {
 	private readonly ILogger<ExportTeamsToCsv> logger;
 	private readonly ITeamContextProvider teamContextProvider;
@@ -49,7 +49,7 @@ public class ExportTeamsToCsv : IExportTeamsToCsv
 
 	private static async IAsyncEnumerable<(ITeamContext, INgbContext)> Join(IEnumerable<ITeamContext> teams, IAsyncEnumerable<INgbContext> ngbs, [EnumeratorCancellation] CancellationToken cancellationToken)
 	{
-		var ngbMap = await ngbs.ToDictionaryAsync(ngb => ngb.NgbId, cancellationToken);
+		var ngbMap = await ngbs.ToDictionaryAsync(ngb => ngb.NgbId);
 		foreach (var team in teams)
 		{
 			if (ngbMap.TryGetValue(team.NgbId, out var ngb))
@@ -59,21 +59,22 @@ public class ExportTeamsToCsv : IExportTeamsToCsv
 		}
 	}
 
-	private class CsvRow
+	[CsvRecord]
+	public partial class CsvRow
 	{
 		public required string Name { get; set; }
 
-		[Name("National Governing Body")]
+		[CsvColumn("National Governing Body")]
 		public required string NationalGoverningBody { get; set; }
 
 		public required string City { get; set; }
 
-		[Name("State/Provence")]
+		[CsvColumn("State/Provence")]
 		public required string State { get; set; }
 
 		public required string Status { get; set; }
 
-		[Name("Group Type")]
+		[CsvColumn("Group Type")]
 		public required string GroupType { get; set; }
 
 	}

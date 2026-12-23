@@ -29,17 +29,16 @@ using ManagementHub.Storage.BlobStorage.LocalFilesystem;
 using ManagementHub.Storage.Contexts.Tests;
 using ManagementHub.Storage.DependencyInjection;
 using ManagementHub.Storage.Identity;
-using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.AmbientMetadata;
-using Microsoft.Extensions.Telemetry.Enrichment;
-using Microsoft.Extensions.Telemetry.Logging;
+using Microsoft.Extensions.Diagnostics.Enrichment;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Net.Http.Headers;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using OpenTelemetry;
 using OpenTelemetry.Exporter;
 using OpenTelemetry.Logs;
@@ -56,22 +55,24 @@ public partial class Program
 
 	public static void Main(string[] args)
 	{
-		CreateWebHostBuilder(args).Build().Run();
+		CreateHostBuilder(args).Build().Run();
 	}
 
-	public static IWebHostBuilder CreateWebHostBuilder(string[] args)
+	public static IHostBuilder CreateHostBuilder(string[] args)
 	{
-		var builder = WebHost.CreateDefaultBuilder(args)
-			.ConfigureAppConfiguration(c => c.AddJsonFile("appsettings.Sensitive.json", optional: true)) // for local sensitive data
-			.ConfigureLogging(ConfigureLogging)
-			.ConfigureServices(ConfigureInstrumentation)
-			.ConfigureServices(ConfigureServices)
-			.ConfigureServices(ConfigureWebServices)
-			.Configure(ConfigureWebApp);
+		return Host.CreateDefaultBuilder(args)
+			.ConfigureWebHostDefaults(webBuilder =>
+			{
+				webBuilder
+					.ConfigureAppConfiguration(c => c.AddJsonFile("appsettings.Sensitive.json", optional: true)) // for local sensitive data
+					.ConfigureLogging(ConfigureLogging)
+					.ConfigureServices(ConfigureInstrumentation)
+					.ConfigureServices(ConfigureServices)
+					.ConfigureServices(ConfigureWebServices)
+					.Configure(ConfigureWebApp);
 
-		ConfigureDevelopmentTimeWebRoot(builder);
-
-		return builder;
+				ConfigureDevelopmentTimeWebRoot(webBuilder);
+			});
 	}
 
 	[Conditional("DEBUG")]
@@ -231,16 +232,9 @@ public partial class Program
 				Type = SecuritySchemeType.Http,
 				Scheme = "Bearer", // authorization header scheme
 			});
-			options.AddSecurityRequirement(new OpenApiSecurityRequirement
+			options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
 			{
-				[new OpenApiSecurityScheme
-				{
-					Reference = new OpenApiReference
-					{
-						Type = ReferenceType.SecurityScheme,
-						Id = "Bearer"
-					}
-				}] = Array.Empty<string>(),
+				[new OpenApiSecuritySchemeReference("Bearer", document)] = new List<string>(),
 			});
 		});
 
@@ -376,7 +370,13 @@ public partial class Program
 		AppContext.SetSwitch("System.Net.Http.SocketsHttpHandler.Http2UnencryptedSupport", true);
 
 		services.AddOpenTelemetry()
-			.ConfigureResource(o => o.AddService("ManagementHub"))
+			.ConfigureResource(o => o
+				.AddService("ManagementHub")
+				.AddAttributes(new Dictionary<string, object>
+				{
+					["service.version"] = typeof(Program).Assembly.GetName().Version?.ToString() ?? "unknown",
+					["deployment.environment"] = context.HostingEnvironment.EnvironmentName,
+				}))
 			.WithTracing(builder => builder
 				.AddAspNetCoreInstrumentation(options =>
 				{
@@ -393,18 +393,6 @@ public partial class Program
 					options.SetDbStatementForStoredProcedure = true;
 					options.EnrichWithIDbCommand = (activity, dbCommand) => activity.DisplayName = "efcore";
 				})
-				.AddHangfireInstrumentation(options =>
-				{
-					options.RecordException = true;
-					options.DisplayNameFunc = (info) => $"JOB {info.Job.Method.Name.AsDisplayName()}";
-				})
-				.AddServiceTraceEnricher(options =>
-				{
-					options.ApplicationName = false;
-					options.BuildVersion = true;
-					options.EnvironmentName = true;
-					options.DeploymentRing = false;
-				})
 				.AddAWSInstrumentation()
 				.AddSource("ManagementHub", "ManagementHub.Mailers"))
 			.WithMetrics(builder => builder
@@ -420,7 +408,7 @@ public partial class Program
 			metadata.EnvironmentName = context.HostingEnvironment.EnvironmentName;
 		});
 		services.AddProcessLogEnricher();
-		services.AddServiceLogEnricher(options =>
+		services.AddApplicationLogEnricher(options =>
 		{
 			options.ApplicationName = false;
 			options.BuildVersion = true;
@@ -435,11 +423,11 @@ public partial class Program
 			services.AddOpenTelemetry()
 				.WithTracing(b => b.AddOtlpExporter(otlpOptions =>
 				{
-					otlpOptions.Endpoint = settings.OtlpEndpoint;
+					if (settings.OtlpEndpoint is { } endpoint) otlpOptions.Endpoint = endpoint;
 				}))
 				.WithMetrics(b => b.AddOtlpExporter(otlpOptions =>
 				{
-					otlpOptions.Endpoint = settings.OtlpEndpoint;
+					if (settings.OtlpEndpoint is { } endpoint) otlpOptions.Endpoint = endpoint;
 				}));
 		}
 		else if (settings.Exporter == "Azure")
@@ -452,39 +440,26 @@ public partial class Program
 
 	public static void ConfigureLogging(WebHostBuilderContext context, ILoggingBuilder builder)
 	{
-		builder.AddOpenTelemetryLogging(options =>
+		builder.EnableEnrichment();
+		var settings = context.Configuration.GetSection("Telemetry").Get<TelemetrySettings>() ?? new TelemetrySettings();
+		builder.AddOpenTelemetry(options =>
 		{
-			options.IncludeStackTrace = true;
-			options.UseFormattedMessage = true;
+			options.IncludeScopes = true;
+			options.IncludeFormattedMessage = true;
+			options.ParseStateValues = true;
+			if (settings.Exporter == "Otlp")
+			{
+				options.AddOtlpExporter(exporter =>
+				{
+					if (settings.OtlpEndpoint is { } endpoint) exporter.Endpoint = endpoint;
+				});
+			}
+			else if (settings.Exporter == "Azure")
+			{
+				options.AddAzureMonitorLogExporter(exporter => exporter.ConnectionString = settings.AzureConnectionString);
+			}
 		});
 		builder.Services.AddLogEnricher(new BaggageLogEnricher("request"));
 		builder.Services.AddLogEnricher(new BaggageLogEnricher("user_id"));
-
-		var settings = context.Configuration.GetSection("Telemetry").Get<TelemetrySettings>() ?? new TelemetrySettings();
-
-		if (settings.Exporter == "Otlp")
-		{
-			var exporterOptions = new OtlpExporterOptions()
-			{
-				Endpoint = settings.OtlpEndpoint,
-			};
-			var batchOptions = exporterOptions.BatchExportProcessorOptions;
-			var otlpExporter = (BaseExporter<LogRecord>?)Activator.CreateInstance(typeof(OtlpExporterOptions).Assembly.GetType("OpenTelemetry.Exporter.OtlpLogExporter")!, exporterOptions);
-			builder.AddProcessor(new BatchLogRecordExportProcessor(
-						otlpExporter!,
-						batchOptions.MaxQueueSize,
-						batchOptions.ScheduledDelayMilliseconds,
-						batchOptions.ExporterTimeoutMilliseconds,
-						batchOptions.MaxExportBatchSize));
-		}
-		else if (settings.Exporter == "Azure")
-		{
-			var exporterOptions = new AzureMonitorExporterOptions()
-			{
-				ConnectionString = settings.AzureConnectionString,
-			};
-			var otlpExporter = (BaseExporter<LogRecord>?)Activator.CreateInstance(typeof(AzureMonitorExporterOptions).Assembly.GetType("Azure.Monitor.OpenTelemetry.Exporter.AzureMonitorLogExporter")!, exporterOptions);
-			builder.AddProcessor(new BatchLogRecordExportProcessor(otlpExporter!));
-		}
 	}
 }

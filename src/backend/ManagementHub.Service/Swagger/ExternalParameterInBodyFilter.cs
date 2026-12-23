@@ -1,4 +1,5 @@
-﻿using Microsoft.OpenApi.Models;
+using System.Collections.Generic;
+using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace ManagementHub.Service.Swagger;
@@ -11,15 +12,19 @@ public class ExternalParameterInBodyFilter : IOperationFilter
 
 		if (attr != null)
 		{
-			operation.RequestBody = new OpenApiRequestBody();
-			operation.RequestBody.Content.Add(attr.MediaType, new OpenApiMediaType()
+			var requestBody = new OpenApiRequestBody
+			{
+				Content = new Dictionary<string, IOpenApiMediaType>()
+			};
+			requestBody.Content.Add(attr.MediaType, new OpenApiMediaType()
 			{
 				Schema = new OpenApiSchema()
 				{
-					Type = "object",
+					Type = JsonSchemaType.Object,
 					Title = attr.Name,
 				},
 			});
+			operation.RequestBody = requestBody;
 		}
 	}
 }

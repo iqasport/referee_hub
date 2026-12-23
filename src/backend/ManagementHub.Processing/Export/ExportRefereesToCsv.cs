@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using CsvHelper;
 using ManagementHub.Models.Abstraction.Commands.Export;
 using ManagementHub.Models.Abstraction.Contexts.Providers;
 using ManagementHub.Models.Domain.Ngb;
@@ -11,7 +12,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ManagementHub.Processing.Export;
 
-public class ExportRefereesToCsv : IExportRefereesToCsv
+public partial class ExportRefereesToCsv : IExportRefereesToCsv
 {
 	private readonly IRefereeContextProvider refereeContextProvider;
 	private readonly ILogger<ExportRefereesToCsv> logger;
@@ -61,7 +62,8 @@ public class ExportRefereesToCsv : IExportRefereesToCsv
 		}, cancellationToken, this.logger);
 	}
 
-	private class CsvRow
+	[CsvRecord]
+	public partial class CsvRow
 	{
 		public required string Name { get; set; }
 		public required string Teams { get; set; }

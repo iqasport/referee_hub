@@ -120,7 +120,7 @@ public class RecertificationTestIntegrationTests : IClassFixture<TestWebApplicat
 		var flagCerts = finalCertifications.Where(c => c.GetProperty("level").GetString() == "snitch").ToList();
 		var assistantCerts = finalCertifications.Where(c => c.GetProperty("level").GetString() == "assistant").ToList();
 
-		flagCerts.Should().HaveCountGreaterOrEqualTo(2, "referee should have Flag certification for both old and new versions");
+		flagCerts.Should().HaveCountGreaterThanOrEqualTo(2, "referee should have Flag certification for both old and new versions");
 		assistantCerts.Should().HaveCount(1, "referee should have Assistant certification for the new version");
 
 		// Verify the new version certifications were awarded

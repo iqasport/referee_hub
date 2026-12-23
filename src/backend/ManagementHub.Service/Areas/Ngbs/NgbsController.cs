@@ -1,4 +1,4 @@
-﻿using Amazon.S3.Model;
+using Amazon.S3.Model;
 using ManagementHub.Models.Abstraction.Commands;
 using ManagementHub.Models.Abstraction.Contexts.Providers;
 using ManagementHub.Models.Domain.General;
@@ -20,6 +20,8 @@ using ManagementHub.Storage.Extensions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using AccessDeniedException = ManagementHub.Models.Exceptions.AccessDeniedException;
+using NotFoundException = ManagementHub.Models.Exceptions.NotFoundException;
 
 namespace ManagementHub.Service.Areas.Ngbs;
 
@@ -206,27 +208,27 @@ public class NgbsController : ControllerBase
 				this.Response.StatusCode = StatusCodes.Status404NotFound;
 				return NgbAdminCreationStatus.UserDoesNotExist;
 			case IUpdateNgbAdminRoleCommand.AddRoleResult.RoleAdded:
-			{
-				if (result.UserId.HasValue)
 				{
-					await this.notificationService.CreateNgbAdminAssignmentNotificationAsync(
-						result.UserId.Value,
-						ngb,
-						this.HttpContext.RequestAborted);
+					if (result.UserId.HasValue)
+					{
+						await this.notificationService.CreateNgbAdminAssignmentNotificationAsync(
+							result.UserId.Value,
+							ngb,
+							this.HttpContext.RequestAborted);
+					}
+					return NgbAdminCreationStatus.AdminRoleAdded;
 				}
-				return NgbAdminCreationStatus.AdminRoleAdded;
-			}
 			case IUpdateNgbAdminRoleCommand.AddRoleResult.UserCreatedWithRole:
-			{
-				if (result.UserId.HasValue)
 				{
-					await this.notificationService.CreateNgbAdminAssignmentNotificationAsync(
-						result.UserId.Value,
-						ngb,
-						this.HttpContext.RequestAborted);
+					if (result.UserId.HasValue)
+					{
+						await this.notificationService.CreateNgbAdminAssignmentNotificationAsync(
+							result.UserId.Value,
+							ngb,
+							this.HttpContext.RequestAborted);
+					}
+					return NgbAdminCreationStatus.AdminUserCreated;
 				}
-				return NgbAdminCreationStatus.AdminUserCreated;
-			}
 			default: throw new InvalidOperationException($"Unexpected result {result.Result}");
 		}
 	}
