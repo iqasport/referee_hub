@@ -29,7 +29,10 @@ public static class ExportExtensions
 	{
 		var writeStream = new AnonymousPipeServerStream(PipeDirection.Out);
 		var readStream = new AnonymousPipeClientStream(PipeDirection.In, writeStream.GetClientHandleAsString());
-		var csvStream = new CsvHelper.CsvWriter(new StreamWriter(writeStream), CultureInfo.InvariantCulture);
+		var csvStream = CsvHelper.CsvWriter.Create(new StreamWriter(writeStream), new CsvHelper.CsvWriterOptions
+		{
+			FormatProvider = CultureInfo.InvariantCulture,
+		});
 
 		_ = Task.Run(async () =>
 		{
@@ -39,7 +42,6 @@ public static class ExportExtensions
 				await foreach (var item in source)
 				{
 					cancellationToken.ThrowIfCancellationRequested();
-					await csvStream.NextRecordAsync();
 					csvStream.WriteRecord<TOutput>(selector(item));
 				}
 

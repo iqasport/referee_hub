@@ -19,7 +19,7 @@ public class NotificationArchivalJob : BackgroundService
 			"ArchiveOldNotifications",
 			service => service.ArchiveOldNotificationsAsync(default),
 			Cron.Daily, // Run daily at midnight
-			TimeZoneInfo.Utc);
+			new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
 
 		return Task.CompletedTask;
 	}

@@ -1,4 +1,4 @@
-﻿using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;
 using ManagementHub.Models.Domain.General;
 using ManagementHub.Models.Exceptions;
 using Stripe;
@@ -114,7 +114,7 @@ public abstract class PaymentsService<TItem> : IPaymentsService<TItem> where TIt
 
 		var sessionOptions = new SessionCreateOptions
 		{
-			PaymentMethodTypes = new List<string> { "card" },
+			AllowedPaymentMethodTypes = new List<string> { "card" },
 			Mode = "payment",
 			LineItems = new List<SessionLineItemOptions>
 			{

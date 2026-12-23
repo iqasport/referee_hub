@@ -68,7 +68,7 @@ public static class DbServiceCollectionExtentions
 			// NOTE: this storage is deleted when application shuts down.
 			services.AddDbContext<ManagementHubDbContext>((options) =>
 			{
-				options.UseSqlite("DataSource=:memory:");
+				options.UseSqlite("Data Source=ManagementHub;Mode=Memory;Cache=Shared");
 				options.EnableSensitiveDataLogging();
 				options.EnableDetailedErrors();
 			});

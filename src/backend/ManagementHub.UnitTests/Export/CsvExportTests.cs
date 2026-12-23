@@ -3,11 +3,12 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using CsvHelper;
 using ManagementHub.Processing.Export;
 using Xunit;
 using Xunit.Abstractions;
 
-public class CsvExportTests
+public partial class CsvExportTests
 {
 	private readonly ITestOutputHelper testOutput;
 
@@ -49,7 +50,8 @@ public class CsvExportTests
 		}
 	}
 
-	private class CsvRow
+	[CsvRecord]
+	public partial class CsvRow
 	{
 		public int Number { get; set; }
 		public string Word { get; set; } = string.Empty;
