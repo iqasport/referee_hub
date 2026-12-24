@@ -48,7 +48,7 @@ public class TournamentsController : ControllerBase
 	private readonly ISendTournamentInviteEmail sendTournamentInviteEmail;
 	private readonly IRefreshPublicTournamentSnapshotCommand refreshPublicTournamentSnapshotCommand;
 	private readonly INotificationService notificationService;
-	
+
 	private readonly ManagementHubDbContext dbContext;
 	private readonly Microsoft.Extensions.Logging.ILogger<TournamentsController> logger;
 
@@ -63,7 +63,7 @@ public class TournamentsController : ControllerBase
 		ISendTournamentInviteEmail sendTournamentInviteEmail,
 		IRefreshPublicTournamentSnapshotCommand refreshPublicTournamentSnapshotCommand,
 		INotificationService notificationService,
-		
+
 		ManagementHubDbContext dbContext,
 		Microsoft.Extensions.Logging.ILogger<TournamentsController> logger)
 	{
@@ -77,7 +77,7 @@ public class TournamentsController : ControllerBase
 		this.sendTournamentInviteEmail = sendTournamentInviteEmail;
 		this.refreshPublicTournamentSnapshotCommand = refreshPublicTournamentSnapshotCommand;
 		this.notificationService = notificationService;
-		
+
 		this.dbContext = dbContext;
 		this.logger = logger;
 	}

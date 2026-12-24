@@ -121,7 +121,7 @@ public class TeamMembersApiIntegrationTests : IClassFixture<TestWebApplicationFa
 		var members = membersResponse!.Items.ToList();
 
 		// Should respect page size
-		members.Should().HaveCountLessOrEqualTo(1,
+		members.Should().HaveCountLessThanOrEqualTo(1,
 			"pagination should limit results to requested page size");
 
 		// Metadata should be present

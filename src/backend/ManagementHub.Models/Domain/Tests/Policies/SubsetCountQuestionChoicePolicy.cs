@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using ManagementHub.Models.Misc;
 
@@ -10,6 +10,6 @@ public class SubsetCountQuestionChoicePolicy : IQuestionChoicePolicy
 
 	public IEnumerable<Question> ChooseQuestions(IEnumerable<Question> questions)
 	{
-		return questions.Shuffle().Take(this.QuestionsCount);
+		return EnumerableExtensions.Shuffle(questions).Take(this.QuestionsCount);
 	}
 }
