@@ -5,15 +5,21 @@ import {
   useGetTournamentInvitesQuery,
   useRespondToInviteMutation,
   TournamentInviteViewModel,
+  TournamentParticipantViewModel,
 } from "../../../store/serviceApi";
 import StatusBadge from "../../../components/StatusBadge";
 import ActionButtonPair from "../../../components/ActionButtonPair";
 import CustomAlert from "../../../components/CustomAlert";
 import { useAlert } from "../../../hooks/useAlert";
 import { isRefereeInvite } from "./inviteUtils";
+import { createVolunteerCsv } from "./volunteerExport";
 
 export interface VolunteerRegistrationsModalRef {
   open: (tournamentId: string, tournamentName: string) => void;
+}
+
+interface VolunteerRegistrationsModalProps {
+  teams: TournamentParticipantViewModel[];
 }
 
 type VolunteerObservation = {
@@ -38,7 +44,7 @@ function parseVolunteerObservation(raw?: string | null): VolunteerObservation | 
   }
 }
 
-const VolunteerRegistrationsModal = forwardRef<VolunteerRegistrationsModalRef>((_props, ref) => {
+const VolunteerRegistrationsModal = forwardRef<VolunteerRegistrationsModalRef, VolunteerRegistrationsModalProps>(({ teams }, ref) => {
   const { alertState, showAlert, hideAlert } = useAlert();
   const [isOpen, setIsOpen] = useState(false);
   const [tournamentId, setTournamentId] = useState<string>("");
@@ -46,7 +52,7 @@ const VolunteerRegistrationsModal = forwardRef<VolunteerRegistrationsModalRef>((
   const [selectedInvite, setSelectedInvite] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const { data: invites, refetch } = useGetTournamentInvitesQuery(
+  const { data: invites, refetch, isFetching, isError } = useGetTournamentInvitesQuery(
     { tournamentId },
     { skip: !tournamentId }
   );
@@ -66,6 +72,27 @@ const VolunteerRegistrationsModal = forwardRef<VolunteerRegistrationsModalRef>((
     if (!invites) return [];
     return invites.filter(isRefereeInvite);
   }, [invites]);
+
+  const hasApprovedVolunteers = volunteerInvites.some((invite) => invite.status === "approved");
+
+  function downloadCSV() {
+    try {
+      const csv = createVolunteerCsv(volunteerInvites, teams);
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+      try {
+        const link = document.createElement("a");
+        const date = new Date().toISOString().split("T")[0].replace(/-/g, "");
+        link.href = url;
+        link.download = `${tournamentName.replace(/[^a-zA-Z0-9]/g, "_")}_volunteers_${date}.csv`;
+        link.click();
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    } catch {
+      console.error("Failed to download volunteer registrations.");
+      showAlert("Failed to download volunteer registrations. Please try again.", "error");
+    }
+  }
 
   function close() {
     setIsOpen(false);
@@ -238,6 +265,21 @@ const VolunteerRegistrationsModal = forwardRef<VolunteerRegistrationsModalRef>((
                 </div>
               ) : (
                 <>
+                  {isError && (
+                    <p className="text-red-600 mb-4">Failed to load volunteer registrations. Please try again.</p>
+                  )}
+                  {hasApprovedVolunteers && (
+                    <div className="mb-4 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={downloadCSV}
+                        disabled={isFetching || isError}
+                        className="px-4 py-2 bg-green text-white rounded-lg hover:bg-green-darker transition-colors disabled:opacity-50"
+                      >
+                        Download CSV
+                      </button>
+                    </div>
+                  )}
                   {volunteerInvites.length > 0 ? (
                     <div>
                       {volunteerInvites.map((invite) => (
