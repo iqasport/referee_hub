@@ -142,8 +142,8 @@ const StartTest = () => {
         reportTestQuestionRequest: { questionId: +questionId, description: reportDescriptions[questionId].trim() },
       }).unwrap();
       setFlaggedQuestionIds(ids => ids.filter(id => id !== questionId));
-    } catch (error) {
-      setReportError(getErrorString(error));
+    } catch {
+      setReportError("Could not submit your report. Please try again or email your concerns to");
     }
   };
 
@@ -230,7 +230,11 @@ const StartTest = () => {
       <section className="mt-8 text-left" aria-label="Flagged questions">
         <h2 className="text-2xl font-bold">Flagged questions</h2>
         <p>Describe the issue, or skip a question if you do not want to report it.</p>
-        {reportError && <p role="alert" className="text-red-500">{reportError}</p>}
+        {reportError && (
+          <p role="alert" className="text-red-500">
+            {reportError} <a href="mailto:refhub@iqasport.org" className="underline">refhub@iqasport.org</a>.
+          </p>
+        )}
         {testQuestions.filter(question => flaggedQuestionIds.includes(question.questionId)).map(question => (
           <div className="my-6" key={question.questionId}>
             <div dangerouslySetInnerHTML={{ __html: question.description }} />

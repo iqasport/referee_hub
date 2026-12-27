@@ -22,7 +22,8 @@ Before enabling it, configure `QuestionReports` in the service appsettings or en
 `TestIdEntry`, `QuestionSequenceEntry`, `LanguageEntry`, and `DescriptionEntry` are the
 corresponding `entry.<number>` field names from the form. The form must accept anonymous
 responses, and the fields must accept the test ID, sequence number, language code and free
-text respectively. Missing or invalid settings cause an explicit submission error.
+text respectively. The test field receives the test title and ID. Missing or invalid settings
+cause an explicit submission error; the referee can retry or email refhub@iqasport.org.
 
 Question reports use the focused generated client `questionReportsApi.ts`; regenerate it
 with `yarn rtk-query-codegen-openapi openapi-question-reports-config.js` while Swagger is

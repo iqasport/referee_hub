@@ -44,7 +44,7 @@ public sealed class QuestionReportService(
 
 		using var content = new FormUrlEncodedContent(new Dictionary<string, string>
 		{
-			[settings.TestIdEntry] = testId.ToString(),
+			[settings.TestIdEntry] = $"{test.Title} ({testId})",
 			[settings.QuestionSequenceEntry] = question.SequenceId.ToString(CultureInfo.InvariantCulture),
 			[settings.LanguageEntry] = test.Language.ToString(),
 			[settings.DescriptionEntry] = request.Description.Trim(),

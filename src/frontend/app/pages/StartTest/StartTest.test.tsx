@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "../../utils/test-utils";
+import { fireEvent, render, screen, waitFor, within } from "../../utils/test-utils";
 
 import StartTest from "./StartTest";
 
@@ -128,7 +128,9 @@ describe("StartTest - Finish Page Rendering Logic", () => {
       fireEvent.click(screen.getByText("Finish"));
       fireEvent.change(screen.getByLabelText("Description of the issue"), { target: { value: "Typo" } });
       fireEvent.click(screen.getByText("Submit report"));
-      expect(await screen.findByRole("alert")).toHaveTextContent("503");
+      const error = await screen.findByRole("alert");
+      expect(error).toHaveTextContent("Could not submit your report");
+      expect(within(error).getByRole("link", { name: "refhub@iqasport.org" })).toHaveAttribute("href", "mailto:refhub@iqasport.org");
       expect(screen.getByLabelText("Description of the issue")).toHaveValue("Typo");
     });
 

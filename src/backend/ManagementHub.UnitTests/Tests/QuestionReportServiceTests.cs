@@ -85,7 +85,7 @@ public class QuestionReportServiceTests
 
 			result.Should().BeTrue();
 			handler.Uri!.ToString().Should().Be("https://docs.google.com/forms/d/e/form-id/formResponse");
-			handler.Body.Should().Contain($"entry.1={testId}").And.Contain("entry.2=7")
+			handler.Body.Should().Contain($"entry.1=test+%28{testId}%29").And.Contain("entry.2=7")
 				.And.Contain("entry.3=es-ES").And.Contain("entry.4=Incorrect+wording");
 		}
 	}
