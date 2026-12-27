@@ -62,6 +62,7 @@ public static class DefaultJsonSerialization
 		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(LanguageIdentifier), () => new OpenApiSchema { Type = JsonSchemaType.String });
 		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(NgbIdentifier), () => new OpenApiSchema { Type = JsonSchemaType.String });
 		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(TeamIdentifier), () => new OpenApiSchema { Type = JsonSchemaType.String });
+		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(TeamInvitationIdentifier), () => new OpenApiSchema { Type = JsonSchemaType.String });
 		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(TournamentIdentifier), () => new OpenApiSchema { Type = JsonSchemaType.String });
 		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(TournamentParticipantIdentifier), () => new OpenApiSchema { Type = JsonSchemaType.String });
 		options.SchemaGeneratorOptions.CustomTypeMappings.Add(typeof(IUserRole), () =>

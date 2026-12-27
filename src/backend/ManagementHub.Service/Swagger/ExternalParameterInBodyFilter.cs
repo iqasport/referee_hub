@@ -14,7 +14,7 @@ public class ExternalParameterInBodyFilter : IOperationFilter
 		{
 			var requestBody = new OpenApiRequestBody
 			{
-				Content = new Dictionary<string, IOpenApiMediaType>()
+				Content = new Dictionary<string, OpenApiMediaType>()
 			};
 			requestBody.Content.Add(attr.MediaType, new OpenApiMediaType()
 			{

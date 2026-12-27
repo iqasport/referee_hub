@@ -75,6 +75,7 @@ const NgbEditModal = (props: NgbEditModalProps) => {
         name: ngb.name,
         playerCount: ngb.playerCount,
         region: ngb.region,
+        socialAccounts: ngb.socialAccounts,
         website: ngb.website,
       });
     }

@@ -4,12 +4,14 @@ import React from "react";
 import { useGetNgbTransferSettingsQuery, useGetNgbTransfersQuery } from "../../store/serviceApi";
 import NgbTransfersTab from "./NgbTransfersTab";
 
+const mockUpdateSettings = jest.fn();
+
 jest.mock("../../store/serviceApi", () => ({
   useApproveNgbTransferMutation: () => [jest.fn()],
   useGetNgbTransferSettingsQuery: jest.fn(),
   useGetNgbTransfersQuery: jest.fn(),
   useRejectNgbTransferMutation: () => [jest.fn()],
-  useUpdateNgbTransferSettingsMutation: () => [jest.fn(), { isLoading: false }],
+  useUpdateNgbTransferSettingsMutation: () => [mockUpdateSettings, { isLoading: false }],
 }));
 
 const mockUseGetNgbTransfersQuery = useGetNgbTransfersQuery as jest.Mock;
@@ -17,6 +19,7 @@ const mockUseGetNgbTransferSettingsQuery = useGetNgbTransferSettingsQuery as jes
 
 describe("NgbTransfersTab", () => {
   beforeEach(() => {
+    mockUpdateSettings.mockClear();
     mockUseGetNgbTransferSettingsQuery.mockReturnValue({
       data: { autoApproveInternalTransfers: false },
     });
@@ -99,5 +102,16 @@ describe("NgbTransfersTab", () => {
 
     expect(mockUseGetNgbTransferSettingsQuery).toHaveBeenCalledWith({ ngb: "USA" });
     expect(screen.getByRole("checkbox")).toBeChecked();
+  });
+
+  it("sends the updated setting using the generated request shape", () => {
+    render(<NgbTransfersTab ngbId="USA" />);
+
+    fireEvent.click(screen.getByRole("checkbox"));
+
+    expect(mockUpdateSettings).toHaveBeenCalledWith({
+      ngb: "USA",
+      ngbTransferSettingsRequest: { autoApproveInternalTransfers: true },
+    });
   });
 });

@@ -1,3 +1,6 @@
+import { faFlag as faFlagOutline } from "@fortawesome/free-regular-svg-icons";
+import { faFlag } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import React, { useEffect, useState } from "react";
 
 import { FormattedQuestion } from "../../pages/StartTest/StartTest";
@@ -13,6 +16,9 @@ interface TestTakerProps {
   currentIndex: number;
   onTimeLimitMet: (minutes: number, seconds: number) => void;
   setCurrentTime: (currentTime: { minutes: number; seconds: number }) => void;
+  isQuestionReportingEnabled: boolean;
+  isFlagged: boolean;
+  onToggleFlag: () => void;
 }
 
 const TestTaker = (props: TestTakerProps) => {
@@ -24,6 +30,9 @@ const TestTaker = (props: TestTakerProps) => {
     currentIndex,
     onTimeLimitMet,
     setCurrentTime,
+    isQuestionReportingEnabled,
+    isFlagged,
+    onToggleFlag,
   } = props;
 
   const [selectedAnswer, setSelectedAnswer] = useState<string>();
@@ -65,7 +74,21 @@ const TestTaker = (props: TestTakerProps) => {
         onTimeLimitMet={onTimeLimitMet}
         setCurrentTime={setCurrentTime}
       />
-      <div className="my-8" dangerouslySetInnerHTML={{ __html: currentQuestion.description }} />
+      <div className="my-8 flex items-start">
+        <div className="flex-1 min-w-0" dangerouslySetInnerHTML={{ __html: currentQuestion.description }} />
+        {isQuestionReportingEnabled && (
+          <button
+            type="button"
+            className={`ml-4 p-2 flex-shrink-0 text-sm hover:text-navy-blue ${isFlagged ? "text-navy-blue" : "text-gray-600"}`}
+            aria-label="Flag question"
+            aria-pressed={isFlagged}
+            onClick={onToggleFlag}
+          >
+            <FontAwesomeIcon icon={isFlagged ? faFlag : faFlagOutline} aria-hidden="true" />
+            <span className="ml-1">{isFlagged ? "Flagged" : "Flag"}</span>
+          </button>
+        )}
+      </div>
       <div className="w-full h-px border-t border-navy-blue my-8" />
       <div className="w-1/2 my-0 mx-auto">{currentQuestion.answers.map(renderAnswer)}</div>
     </div>

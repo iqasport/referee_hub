@@ -117,7 +117,7 @@ public class TeamsController : ControllerBase
 	[Tags("Team")]
 	[Authorize(AuthorizationPolicies.TeamManagerOrAnyNgbAdminPolicy)]
 	[IgnoreAntiforgeryToken]
-	public async Task<ActionResult<Uri>> UploadTeamLogo([FromRoute] TeamIdentifier teamId, [FromForm] IFormFile logoBlob)
+	public async Task<ActionResult<Uri>> UploadTeamLogo([FromRoute] TeamIdentifier teamId, IFormFile logoBlob)
 	{
 		// Authorization: user must be a team manager OR an NGB admin of the team's NGB
 		var userContext = await this.contextAccessor.GetCurrentUserContextAsync();
