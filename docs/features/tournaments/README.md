@@ -46,6 +46,10 @@ This directory contains detailed implementation guidelines for the tournament ma
 
 ## How to Use These Guidelines
 
+The tournament page shows team and player totals and a rotating sample of
+participating team logos. Public tournaments expose only team names, logos and
+aggregate counts anonymously; rosters and private tournament details remain
+access-controlled.
 Tournament managers can download a CSV of approved referee registrations from
 Volunteer Registrations. It includes the submitted volunteer details and approval
 metadata; team identifiers are shown when their names are unavailable. The export

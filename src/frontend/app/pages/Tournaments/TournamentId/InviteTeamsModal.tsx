@@ -11,9 +11,11 @@ import {
   NgbTeamViewModel,
   TournamentType,
   TournamentViewModel,
+  TournamentInviteViewModel,
 } from "../../../store/serviceApi";
 import CustomAlert from "../../../components/CustomAlert";
 import { useAlert } from "../../../hooks/useAlert";
+import TeamLogo from "./TeamLogo";
 import {
   isTeamEligible,
   eligibilityLabel,
@@ -175,7 +177,7 @@ const AvailableTeamsSection: React.FC<AvailableTeamsProps> = ({
 );
 
 interface SentInvitesProps {
-  existingInvites?: { participantId?: string; participantName?: string; status?: string }[];
+  existingInvites?: TournamentInviteViewModel[];
 }
 
 const SentInvitesList: React.FC<SentInvitesProps> = ({ existingInvites }) => {
@@ -193,7 +195,10 @@ const SentInvitesList: React.FC<SentInvitesProps> = ({ existingInvites }) => {
               className="p-3 border border-gray-200 rounded-lg bg-gray-50"
             >
               <div className="flex items-center justify-between">
-                <p className="font-medium text-gray-900">{invite.participantName}</p>
+                <div className="flex items-center gap-3">
+                  <TeamLogo name={invite.participantName} logoUri={invite.logoUri} />
+                  <p className="font-medium text-gray-900">{invite.participantName}</p>
+                </div>
                 <span
                   className="px-2 py-1 rounded-full text-xs font-semibold"
                   style={{ backgroundColor: statusStyle.bg, color: statusStyle.color }}
@@ -277,6 +282,10 @@ const InviteTeamsModal = forwardRef<InviteTeamsModalRef>((_props, ref) => {
     { tournamentId: tournament?.id || "" },
     { skip: !tournament?.id || !isOpen }
   );
+  const teamInvites = useMemo(
+    () => existingInvites?.filter((invite) => invite.participantType === "team"),
+    [existingInvites]
+  );
 
   // Fetch existing participants
   const { data: participants } = useGetParticipantsQuery(
@@ -288,8 +297,8 @@ const InviteTeamsModal = forwardRef<InviteTeamsModalRef>((_props, ref) => {
 
   // Get team IDs that already have invites or are participants
   const unavailableTeamIds = useMemo(
-    () => getUnavailableTeamIds(existingInvites, participants),
-    [existingInvites, participants]
+    () => getUnavailableTeamIds(teamInvites, participants),
+    [teamInvites, participants]
   );
 
   // Filter teams - exclude unavailable/ineligible teams and apply search
@@ -414,7 +423,7 @@ const InviteTeamsModal = forwardRef<InviteTeamsModalRef>((_props, ref) => {
                 onTeamSelect={setSelectedTeamId}
               />
 
-              <SentInvitesList existingInvites={existingInvites} />
+              <SentInvitesList existingInvites={teamInvites} />
             </div>
 
             {/* Footer */}

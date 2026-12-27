@@ -12,6 +12,7 @@ import CustomAlert from "../../../components/CustomAlert";
 import { useAlert } from "../../../hooks/useAlert";
 import RosterViewModal, { RosterViewModalRef } from "./RosterViewModal";
 import { isTeamInvite } from "./inviteUtils";
+import TeamLogo from "./TeamLogo";
 
 export interface TeamRegistrationsModalRef {
   open: (tournamentId: string, tournamentName: string) => void;
@@ -130,9 +131,12 @@ const TeamRegistrationsModal = forwardRef<TeamRegistrationsModalRef>((_props, re
                 <div>
                   <div className="bg-gray-50 rounded-lg p-4 mb-4">
                     <p className="text-sm text-gray-600 mb-1">Participant</p>
-                    <p className="text-lg font-semibold text-gray-900">
-                      {selectedInviteData.participantName}
-                    </p>
+                    <div className="flex items-center gap-3">
+                      <TeamLogo name={selectedInviteData.participantName} logoUri={selectedInviteData.logoUri} />
+                      <p className="text-lg font-semibold text-gray-900">
+                        {selectedInviteData.participantName}
+                      </p>
+                    </div>
                     <p className="text-sm text-gray-600 mt-1">Type: {selectedInviteData.participantType}</p>
                   </div>
 
@@ -215,21 +219,24 @@ const TeamRegistrationsModal = forwardRef<TeamRegistrationsModalRef>((_props, re
                             className="flex items-center justify-between cursor-pointer"
                             onClick={() => setSelectedInvite(invite.participantId)}
                           >
-                            <div>
-                              <h4 className="font-semibold text-gray-900">
-                                {invite.participantName}
-                              </h4>
-                              <p className="text-sm text-gray-600">
-                                Requested{" "}
-                                {new Date(invite.createdAt).toLocaleDateString("en-US", {
-                                  month: "short",
-                                  day: "numeric",
-                                  year: "numeric",
-                                })}
-                              </p>
-                              {invite.status === "pending" && (
-                                <p className="text-xs text-amber-700 mt-0.5">{getPendingLabel(invite)}</p>
-                              )}
+                            <div className="flex items-center gap-3">
+                              <TeamLogo name={invite.participantName} logoUri={invite.logoUri} />
+                              <div>
+                                <h4 className="font-semibold text-gray-900">
+                                  {invite.participantName}
+                                </h4>
+                                <p className="text-sm text-gray-600">
+                                  Requested{" "}
+                                  {new Date(invite.createdAt).toLocaleDateString("en-US", {
+                                    month: "short",
+                                    day: "numeric",
+                                    year: "numeric",
+                                  })}
+                                </p>
+                                {invite.status === "pending" && (
+                                  <p className="text-xs text-amber-700 mt-0.5">{getPendingLabel(invite)}</p>
+                                )}
+                              </div>
                             </div>
                             <StatusBadge status={invite.status || "unknown"} />
                           </div>

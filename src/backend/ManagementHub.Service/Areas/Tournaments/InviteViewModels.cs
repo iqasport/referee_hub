@@ -48,6 +48,20 @@ public class TournamentParticipantViewModel
 	public required List<StaffViewModel> Staff { get; set; }
 }
 
+public class PublicTournamentParticipantsViewModel
+{
+	public required int TeamCount { get; set; }
+	public required int PlayerCount { get; set; }
+	public required List<PublicTournamentTeamViewModel> Teams { get; set; }
+}
+
+public class PublicTournamentTeamViewModel
+{
+	public required TeamIdentifier TeamId { get; set; }
+	public required string TeamName { get; set; }
+	public Uri? LogoUri { get; set; }
+}
+
 public class StaffViewModel
 {
 	public required UserIdentifier UserId { get; set; }
