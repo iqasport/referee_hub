@@ -1,6 +1,6 @@
 import React from "react";
 
-import { render, screen } from "../../utils/test-utils";
+import { fireEvent, render, screen } from "../../utils/test-utils";
 
 import Avatar from "./";
 
@@ -46,5 +46,12 @@ describe("Avatar", () => {
     expect(img).toBeInTheDocument();
     expect(img).toHaveAttribute("src", "https://example.com/avatar.jpg");
     expect(screen.queryByText("QR")).not.toBeInTheDocument();
+  });
+
+  test("the Events menu links to the existing tournaments page", () => {
+    render(<Avatar {...defaultProps} />);
+
+    fireEvent.click(screen.getByRole("button"));
+    expect(screen.getByRole("link", { name: "Events" })).toHaveAttribute("href", "/tournaments");
   });
 });

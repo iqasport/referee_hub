@@ -1,5 +1,9 @@
 import { DateTime, Info } from "luxon";
 
+export function toTimeOnlyString(time: string): string {
+  return time.length === 5 ? `${time}:00` : time;
+}
+
 export function toDateTime(timestamp: string): DateTime {
   if (!timestamp) return DateTime.local();
 

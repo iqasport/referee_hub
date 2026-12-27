@@ -1,12 +1,37 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { faChevronLeft, faChevronRight } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { DateTime } from "luxon";
 import { TournamentData } from "./TournamentsSection";
 import { useNavigate } from "../../../utils/navigationUtils";
 
 interface TournamentCalendarProps {
   tournaments: TournamentData[];
+  practices?: PracticeCalendarEvent[];
+  onPracticeSelect?: (practiceId: string) => void;
 }
+
+export interface PracticeCalendarEvent {
+  id: string;
+  title: string;
+  teamName: string;
+  startAt: string;
+  timeZone: string;
+  location?: string;
+  isGuest?: boolean;
+}
+
+type CalendarEvent = {
+  id: string;
+  title: string;
+  startDate: string;
+  endDate: string;
+  location?: string;
+  kind: "practice" | "tournament";
+  practiceTime?: string;
+};
+
+const NO_PRACTICES: PracticeCalendarEvent[] = [];
 
 const BASE_DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -55,7 +80,7 @@ const DAY_NAMES = [
 
 /** Returns sorted {year, month} pairs (0-based month) for months that have at
  *  least one tournament, starting from the current month. */
-function monthsWithTournaments(tournaments: TournamentData[]): Array<{ year: number; month: number }> {
+function monthsWithTournaments(tournaments: CalendarEvent[]): Array<{ year: number; month: number }> {
   const now = new Date();
   const todayYM = now.getFullYear() * 12 + now.getMonth();
   const set = new Map<number, { year: number; month: number }>();
@@ -87,7 +112,7 @@ interface CalendarDayCellProps {
   isToday: boolean;
   hasTournaments: boolean;
   isSelected: boolean;
-  dayTournaments: { id: string; title: string }[];
+  dayTournaments: CalendarEvent[];
   ariaLabel: string | undefined;
   onSelect: () => void;
 }
@@ -120,7 +145,9 @@ const CalendarDayCell: React.FC<CalendarDayCellProps> = ({
         {hasTournaments && (
           <div className="tc-chip-list">
             {dayTournaments.slice(0, 2).map((t) => (
-              <span key={t.id} className="tc-event-chip" title={t.title}>{t.title}</span>
+              <span key={`${t.kind}-${t.id}`} className={`tc-event-chip${t.kind === "practice" ? " tc-practice-chip" : ""}`} title={t.title}>
+                {t.kind === "practice" ? `Practice: ${t.title}` : t.title}
+              </span>
             ))}
             {dayTournaments.length > 2 && (
               <span className="tc-event-more">+{dayTournaments.length - 2} more</span>
@@ -134,8 +161,24 @@ const CalendarDayCell: React.FC<CalendarDayCellProps> = ({
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-const TournamentCalendar: React.FC<TournamentCalendarProps> = ({ tournaments }) => {
+const TournamentCalendar: React.FC<TournamentCalendarProps> = ({ tournaments, practices = NO_PRACTICES, onPracticeSelect }) => {
   const navigate = useNavigate();
+  const events = useMemo<CalendarEvent[]>(() => [
+    ...tournaments.map(tournament => ({ ...tournament, kind: "tournament" as const })),
+    ...practices.map(practice => {
+      const start = DateTime.fromISO(practice.startAt, { setZone: true }).setZone(practice.timeZone);
+      if (!start.isValid) throw new Error("Invalid practice date or time zone");
+      return {
+        id: practice.id,
+        title: practice.title,
+        startDate: start.toISODate(),
+        endDate: start.toISODate(),
+        location: practice.location,
+        kind: "practice" as const,
+        practiceTime: `${start.toFormat("HH:mm")} (${practice.timeZone}) · ${practice.teamName}${practice.isGuest ? " · Guest" : ""}`,
+      };
+    }),
+  ], [tournaments, practices]);
   const today = useMemo(() => new Date(), []);
   const [year, setYear] = useState(today.getFullYear());
   const [month, setMonth] = useState(today.getMonth()); // 0-based
@@ -148,8 +191,8 @@ const TournamentCalendar: React.FC<TournamentCalendarProps> = ({ tournaments }) 
   // On load, if the current month has no tournaments, jump to the nearest
   // upcoming month that does so the user sees chips immediately.
   useEffect(() => {
-    if (tournaments.length === 0) return;
-    const upcoming = monthsWithTournaments(tournaments);
+    if (events.length === 0) return;
+    const upcoming = monthsWithTournaments(events);
     if (upcoming.length === 0) return;
     const currentYM = today.getFullYear() * 12 + today.getMonth();
     const hasCurrentMonth = upcoming.some((m) => m.year * 12 + m.month === currentYM);
@@ -159,7 +202,7 @@ const TournamentCalendar: React.FC<TournamentCalendarProps> = ({ tournaments }) 
       setSelectedDay(null);
     }
   // Only trigger when the tournaments array changes (i.e. data loaded/filtered)
-  }, [tournaments, today]);
+  }, [events, today]);
 
   function prevMonth() {
     if (month === 0) { setYear(y => y - 1); setMonth(11); }
@@ -181,9 +224,9 @@ const TournamentCalendar: React.FC<TournamentCalendarProps> = ({ tournaments }) 
 
   // Map day-of-month → tournaments active on that day
   const tournamentsByDay = useMemo(() => {
-    const map = new Map<number, TournamentData[]>();
+    const map = new Map<number, CalendarEvent[]>();
 
-    tournaments.forEach((t) => {
+    events.forEach((t) => {
       if (!t.startDate || !t.endDate) return;
 
       const start = isoToLocalDate(t.startDate);
@@ -202,7 +245,7 @@ const TournamentCalendar: React.FC<TournamentCalendarProps> = ({ tournaments }) 
     });
 
     return map;
-  }, [tournaments, year, month]);
+  }, [events, year, month]);
 
   const daysInMonth = new Date(year, month + 1, 0).getDate();
 
@@ -281,7 +324,7 @@ const TournamentCalendar: React.FC<TournamentCalendarProps> = ({ tournaments }) 
               hasTournaments={hasTournaments}
               isSelected={isSelected}
               dayTournaments={dayTournaments}
-              ariaLabel={isValid && hasTournaments ? `${MONTH_NAMES[month]} ${day}: ${dayTournaments.length} tournament(s)` : undefined}
+              ariaLabel={isValid && hasTournaments ? `${MONTH_NAMES[month]} ${day}: ${dayTournaments.length} event(s)` : undefined}
               onSelect={() => setSelectedDay(isSelected ? null : day)}
             />
           );
@@ -289,13 +332,13 @@ const TournamentCalendar: React.FC<TournamentCalendarProps> = ({ tournaments }) 
       </div>
 
       {/* Empty-month notice */}
-      {!monthHasTournaments && tournaments.length > 0 && (
+      {!monthHasTournaments && events.length > 0 && (
         <div className="tc-empty-month">
-          No tournaments in {MONTH_NAMES[month]} {year}.
+          No events in {MONTH_NAMES[month]} {year}.
           <button
             className="tc-empty-jump"
             onClick={() => {
-              const upcoming = monthsWithTournaments(tournaments);
+              const upcoming = monthsWithTournaments(events);
               if (upcoming.length > 0) {
                 setYear(upcoming[0].year);
                 setMonth(upcoming[0].month);
@@ -303,7 +346,7 @@ const TournamentCalendar: React.FC<TournamentCalendarProps> = ({ tournaments }) 
               }
             }}
           >
-            Jump to next tournament →
+            Jump to next event →
           </button>
         </div>
       )}
@@ -324,16 +367,24 @@ const TournamentCalendar: React.FC<TournamentCalendarProps> = ({ tournaments }) 
           <ul className="tc-event-list">
             {selectedTournaments.map((t) => (
               <li
-                key={t.id}
-                className="tc-event-item"
-                onClick={() => navigate(`/tournaments/${t.id}`)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navigate(`/tournaments/${t.id}`); } }}
+                key={`${t.kind}-${t.id}`}
+                className={`tc-event-item${t.kind === "practice" ? " tc-practice-item" : ""}${t.kind === "practice" && !onPracticeSelect ? " tc-event-static" : ""}`}
+                onClick={t.kind === "practice" && !onPracticeSelect ? undefined :
+                  () => t.kind === "practice" ? onPracticeSelect?.(t.id) : navigate(`/tournaments/${t.id}`)}
+                role={t.kind === "practice" && !onPracticeSelect ? undefined : "button"}
+                tabIndex={t.kind === "practice" && !onPracticeSelect ? undefined : 0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    if (t.kind === "practice") onPracticeSelect?.(t.id);
+                    else navigate(`/tournaments/${t.id}`);
+                  }
+                }}
               >
-                <div className="tc-event-name">{t.title}</div>
+                <div className="tc-event-name">{t.kind === "practice" ? `Practice: ${t.title}` : t.title}</div>
                 <div className="tc-event-meta">
                   {t.startDate === t.endDate ? t.startDate : `${t.startDate} – ${t.endDate}`}
+                  {t.practiceTime && ` · ${t.practiceTime}`}
                   {t.location && ` · ${t.location}`}
                 </div>
               </li>

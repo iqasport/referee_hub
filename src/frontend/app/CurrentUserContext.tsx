@@ -7,6 +7,7 @@ interface CurrentUserContextValue {
   error?: unknown;
   isError: boolean;
   isLoading: boolean;
+  isRefreshing: boolean;
   isAnonymous: boolean;
 }
 
@@ -22,7 +23,9 @@ function getErrorStatus(error: unknown): number | undefined {
 }
 
 export const CurrentUserProvider: React.FC<React.PropsWithChildren> = ({ children }) => {
-  const { currentData: currentUser, error, isError, isLoading } = useGetCurrentUserQuery();
+  const { currentData: currentUser, error, isError, isLoading, isFetching } = useGetCurrentUserQuery(
+    undefined, { refetchOnMountOrArgChange: true, refetchOnFocus: true }
+  );
   const errorStatus = getErrorStatus(error);
   const isUnauthorized = errorStatus === 401 || errorStatus === 403;
   const isAnonymous = !isLoading && (isUnauthorized || (!isError && !currentUser));
@@ -34,6 +37,7 @@ export const CurrentUserProvider: React.FC<React.PropsWithChildren> = ({ childre
         error,
         isError,
         isLoading,
+        isRefreshing: isFetching,
         isAnonymous,
       }}
     >

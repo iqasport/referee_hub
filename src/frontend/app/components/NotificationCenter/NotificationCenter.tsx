@@ -1,8 +1,10 @@
 import { faBell, faTrashCan } from "@fortawesome/free-regular-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import React, { useCallback, useMemo, useState } from "react";
+import { useLocation } from "react-router-dom";
 
 import { useNavigate } from "../../utils/navigationUtils";
+import { useCurrentUser } from "../../CurrentUserContext";
 import {
   NotificationViewModel,
   useDeleteNotificationMutation,
@@ -16,6 +18,13 @@ type Props = {
   currentUserId: string;
 };
 
+// The generated GET query ignores its argument, which lets RTK Query isolate
+// the cache per identity without adding an API parameter.
+const useScopedNotificationsQuery = useGetNotificationsQuery as unknown as (
+  scope: { cacheScope: string },
+  options?: Parameters<typeof useGetNotificationsQuery>[1]
+) => ReturnType<typeof useGetNotificationsQuery>;
+
 const formatDate = (value: string) => {
   const date = new Date(value);
   return date.toLocaleString();
@@ -23,25 +32,31 @@ const formatDate = (value: string) => {
 
 const NotificationCenter = ({ currentUserId }: Props) => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { isRefreshing, isError } = useCurrentUser();
   const [open, setOpen] = useState(false);
 
   const {
-    data,
+    currentData,
+    isFetching,
     isLoading,
     refetch,
-  } = useGetNotificationsQuery(undefined, { pollingInterval: 30000 });
+  } = useScopedNotificationsQuery(
+    { cacheScope: JSON.stringify([currentUserId, new URLSearchParams(location.search).get("impersonate") || ""]) },
+    { pollingInterval: 30000, skip: isRefreshing || isError, refetchOnMountOrArgChange: true }
+  );
 
   const [markRead] = useMarkAsReadMutation();
   const [markAllRead] = useMarkAllAsReadMutation();
   const [deleteNotification] = useDeleteNotificationMutation();
 
   const handleRealtimeRefresh = useCallback(() => {
-    refetch();
-  }, [refetch]);
+    if (!isRefreshing && !isError) refetch();
+  }, [refetch, isRefreshing, isError]);
 
   useNotificationsRealtime({ onRefresh: handleRealtimeRefresh });
 
-  const notifications = data?.notifications ?? [];
+  const notifications = isRefreshing || isError || isFetching ? [] : currentData?.notifications ?? [];
 
   const unreadCount = useMemo(
     () => notifications.filter((item) => !item.isRead).length,
@@ -74,6 +89,11 @@ const NotificationCenter = ({ currentUserId }: Props) => {
 
     if (item.relatedEntityType === "Test" && item.relatedEntityId) {
       navigate(`/referees/${currentUserId}/tests/${item.relatedEntityId}`);
+      return;
+    }
+
+    if (item.relatedEntityType === "Practice" && item.relatedEntityId) {
+      navigate("/tournaments");
       return;
     }
 
