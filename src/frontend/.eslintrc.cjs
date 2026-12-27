@@ -26,7 +26,7 @@ module.exports = {
       }
     },
     {
-      "files": ["app/store/serviceApi.ts"],
+      "files": ["app/store/generatedServiceApi.ts"],
       "rules": {
         "@typescript-eslint/no-explicit-any": "off",
         "@typescript-eslint/ban-types": "off"
