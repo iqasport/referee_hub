@@ -186,7 +186,7 @@ const NgbTransfersTab: React.FC<NgbTransfersTabProps> = ({ ngbId }) => {
 
   const handleAutoApproveToggle = (checked: boolean) => {
     // Cache is updated optimistically and reverted on failure by the mutation itself.
-    updateSettings({ ngb: ngbId, body: { autoApproveInternalTransfers: checked } });
+    updateSettings({ ngb: ngbId, ngbTransferSettingsRequest: { autoApproveInternalTransfers: checked } });
   };
 
   if (isLoading) {

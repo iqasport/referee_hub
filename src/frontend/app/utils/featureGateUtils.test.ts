@@ -28,7 +28,7 @@ describe('useFeatureGates', () => {
 
   it('should return backend values when no query parameters', () => {
     mockedUseGetCurrentUserFeatureGatesQuery.mockReturnValue({
-      data: { isTestFlag: true },
+      data: { isTestFlag: true, isQuestionReportingEnabled: true },
       isLoading: false,
       error: undefined,
     } as any);
@@ -36,6 +36,7 @@ describe('useFeatureGates', () => {
     const { result } = renderHook(() => useFeatureGates());
 
     expect(result.current.isTestFlag).toBe(true);
+    expect(result.current.isQuestionReportingEnabled).toBe(true);
   });
 
   it('should override backend value with query parameter', () => {

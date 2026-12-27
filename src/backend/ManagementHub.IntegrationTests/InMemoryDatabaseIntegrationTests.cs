@@ -41,6 +41,18 @@ public class InMemoryDatabaseIntegrationTests
 			.GetProperty("requestBody").GetProperty("content").GetProperty("multipart/form-data")
 			.GetProperty("schema").GetProperty("properties").GetProperty("logoBlob")
 			.GetProperty("format").GetString().Should().Be("binary");
+		var transferParameters = root.GetProperty("paths")
+			.GetProperty("/api/v2/Ngbs/{ngb}/transfers/{invitationId}/approve")
+			.GetProperty("post").GetProperty("parameters");
+		foreach (var parameter in transferParameters.EnumerateArray())
+		{
+			if (parameter.GetProperty("name").GetString() == "invitationId")
+			{
+				parameter.GetProperty("schema").GetProperty("type").GetString().Should().Be("string");
+				return;
+			}
+		}
+		throw new System.InvalidOperationException("The transfer invitation ID parameter is missing from Swagger.");
 	}
 
 	[Fact]
