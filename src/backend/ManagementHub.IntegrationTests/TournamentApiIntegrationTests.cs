@@ -319,6 +319,22 @@ public class TournamentApiIntegrationTests : IClassFixture<TestWebApplicationFac
 
 		var privateResponse = await this._client.GetAsync($"/api/v2/public/tournaments/{privateTournamentId}");
 		privateResponse.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+		var publicParticipants = await this._client.GetAsync($"/api/v2/public/tournaments/{publicTournamentId}/participants");
+		publicParticipants.StatusCode.Should().Be(HttpStatusCode.OK);
+		var summary = await publicParticipants.Content.ReadFromJsonAsync<JsonElement>();
+		summary.GetProperty("teamCount").GetInt32().Should().Be(0);
+		summary.GetProperty("playerCount").GetInt32().Should().Be(0);
+		summary.GetProperty("teams").GetArrayLength().Should().Be(0);
+
+		var privateParticipants = await this._client.GetAsync($"/api/v2/public/tournaments/{privateTournamentId}/participants");
+		privateParticipants.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+		var missingParticipants = await this._client.GetAsync($"/api/v2/public/tournaments/{TournamentIdentifier.NewTournamentId()}/participants");
+		missingParticipants.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+		var invalidParticipants = await this._client.GetAsync("/api/v2/public/tournaments/invalid/participants");
+		invalidParticipants.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 	}
 
 	[Fact]
@@ -695,6 +711,17 @@ public class TournamentApiIntegrationTests : IClassFixture<TestWebApplicationFac
 		// Step 2: Get the Yankees team ID from seed data
 		var yankeesTeamId = await this.GetYankeesTeamIdAsync();
 
+		await AuthenticationHelper.AuthenticateAsAsync(this._client, "ngb_admin@example.com", "password");
+		using (var logoContent = new MultipartFormDataContent())
+		{
+			using var image = new ByteArrayContent(new byte[] { 1, 2, 3, 4 });
+			image.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+			logoContent.Add(image, "logoBlob", "logo.png");
+			var upload = await this._client.PutAsync($"/api/v2/teams/{yankeesTeamId}/logo", logoContent);
+			upload.StatusCode.Should().Be(HttpStatusCode.OK);
+		}
+		await AuthenticationHelper.AuthenticateAsAsync(this._client, "referee@example.com", "password");
+
 		// Step 3: As tournament manager, create invite for Yankees team
 		// (Yankees is a Community team seeded in the database, managed by team_manager@example.com)
 		var createInviteModel = new
@@ -732,6 +759,11 @@ public class TournamentApiIntegrationTests : IClassFixture<TestWebApplicationFac
 		var invitesList = invitesJson.EnumerateArray().ToList();
 		invitesList.Should().HaveCount(1, "there should be one pending invite");
 		invitesList[0].GetProperty("participantId").GetString().Should().Be(yankeesTeamId);
+		invitesList[0].GetProperty("logoUri").GetString().Should().NotBeNullOrEmpty();
+
+		using var anonymousClient = this._factory.CreateClient();
+		var pendingSummary = await anonymousClient.GetFromJsonAsync<JsonElement>($"/api/v2/public/tournaments/{tournamentId}/participants");
+		pendingSummary.GetProperty("teamCount").GetInt32().Should().Be(0);
 
 		// Step 5: Switch to team manager user and accept the invite
 		await AuthenticationHelper.AuthenticateAsAsync(this._client, "team_manager@example.com", "password");
@@ -753,6 +785,19 @@ public class TournamentApiIntegrationTests : IClassFixture<TestWebApplicationFac
 		participantsList.Should().HaveCount(1, "Yankees team should now be a participant");
 		participantsList[0].GetProperty("teamId").GetString().Should().Be(yankeesTeamId);
 		participantsList[0].GetProperty("teamName").GetString().Should().Be("Yankees");
+		participantsList[0].GetProperty("logoUri").GetString().Should().NotBeNullOrEmpty();
+
+		var publicSummaryResponse = await anonymousClient.GetAsync($"/api/v2/public/tournaments/{tournamentId}/participants");
+		publicSummaryResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+		publicSummaryResponse.Headers.CacheControl!.NoStore.Should().BeTrue();
+		var publicSummary = await publicSummaryResponse.Content.ReadFromJsonAsync<JsonElement>();
+		publicSummary.GetProperty("teamCount").GetInt32().Should().Be(1);
+		publicSummary.GetProperty("playerCount").GetInt32().Should().Be(0);
+		var publicTeam = publicSummary.GetProperty("teams")[0];
+		publicTeam.GetProperty("teamId").GetString().Should().Be(yankeesTeamId);
+		publicTeam.GetProperty("teamName").GetString().Should().Be("Yankees");
+		publicTeam.GetProperty("logoUri").GetString().Should().NotBeNullOrEmpty();
+		publicTeam.TryGetProperty("players", out _).Should().BeFalse();
 
 		// Step 7: Verify the invite status is now approved
 		var updatedInvitesResponse = await this._client.GetAsync($"/api/v2/tournaments/{tournamentId}/invites");

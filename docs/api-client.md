@@ -5,5 +5,6 @@ You can view all the API endpoints by visiting Swagger UI at `/swagger/index.htm
 A generate RTK Query client is used to make API calls and take care of data caching.
 To regenerate the client launch the service with `dotnet run` and then execute `yarn swaggergen`.
 The configuration can be found in `openapi-config.js`.
+It generates both the main client and the separate public tournament participant client.
 
 Docs: https://redux-toolkit.js.org/rtk-query/usage/code-generation

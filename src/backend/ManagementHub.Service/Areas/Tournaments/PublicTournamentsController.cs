@@ -7,7 +7,9 @@ using System.Threading.Tasks;
 using ManagementHub.Models.Abstraction.Commands;
 using ManagementHub.Models.Abstraction.Contexts.Providers;
 using ManagementHub.Models.Data;
+using ManagementHub.Models.Domain.Team;
 using ManagementHub.Models.Domain.Tournament;
+using ManagementHub.Models.Enums;
 using ManagementHub.Models.Exceptions;
 using ManagementHub.Serialization.Tournaments;
 using ManagementHub.Storage;
@@ -39,6 +41,7 @@ public class PublicTournamentsController : ControllerBase
 	private readonly ManagementHubDbContext dbContext;
 	private readonly IRefreshPublicTournamentSnapshotCommand refreshPublicTournamentSnapshotCommand;
 	private readonly ITournamentContextProvider tournamentContextProvider;
+	private readonly ITeamContextProvider teamContextProvider;
 	private readonly ILogger<PublicTournamentsController> logger;
 	private readonly IWebHostEnvironment webHostEnvironment;
 
@@ -46,12 +49,14 @@ public class PublicTournamentsController : ControllerBase
 		ManagementHubDbContext dbContext,
 		IRefreshPublicTournamentSnapshotCommand refreshPublicTournamentSnapshotCommand,
 		ITournamentContextProvider tournamentContextProvider,
+		ITeamContextProvider teamContextProvider,
 		ILogger<PublicTournamentsController> logger,
 		IWebHostEnvironment webHostEnvironment)
 	{
 		this.dbContext = dbContext;
 		this.refreshPublicTournamentSnapshotCommand = refreshPublicTournamentSnapshotCommand;
 		this.tournamentContextProvider = tournamentContextProvider;
+		this.teamContextProvider = teamContextProvider;
 		this.logger = logger;
 		this.webHostEnvironment = webHostEnvironment;
 	}
@@ -96,6 +101,53 @@ public class PublicTournamentsController : ControllerBase
 		}
 
 		return this.Ok(await this.MapPublicTournamentAsync(tournament));
+	}
+
+	[HttpGet("{tournamentId}/participants")]
+	[Tags("Tournament")]
+	[ProducesResponseType(StatusCodes.Status200OK)]
+	[ProducesResponseType(StatusCodes.Status400BadRequest)]
+	[ProducesResponseType(StatusCodes.Status404NotFound)]
+	public async Task<ActionResult<PublicTournamentParticipantsViewModel>> GetPublicTournamentParticipants(
+		[FromRoute] TournamentIdentifier tournamentId)
+	{
+		var id = tournamentId.ToString();
+		var exists = await this.dbContext.Tournaments
+			.AnyAsync(t => t.UniqueId == id && !t.IsPrivate && t.DeletedAt == null, this.HttpContext.RequestAborted);
+		if (!exists)
+		{
+			throw new NotFoundException(id);
+		}
+
+		var participants = await this.dbContext.TournamentTeamParticipants
+			.Where(p => p.Tournament.UniqueId == id && !p.Tournament.IsPrivate && p.Tournament.DeletedAt == null)
+			.Select(p => new
+			{
+				p.TeamId,
+				p.TeamName,
+				PlayerCount = p.RosterEntries.Count(entry => entry.Role == RosterRole.Player)
+			})
+			.ToListAsync(this.HttpContext.RequestAborted);
+
+		var teams = new List<PublicTournamentTeamViewModel>();
+		foreach (var participant in participants)
+		{
+			var teamId = new TeamIdentifier(participant.TeamId);
+			teams.Add(new PublicTournamentTeamViewModel
+			{
+				TeamId = teamId,
+				TeamName = participant.TeamName,
+				LogoUri = await this.teamContextProvider.GetTeamLogoUriAsync(teamId, this.HttpContext.RequestAborted)
+			});
+		}
+
+		this.Response.Headers.CacheControl = "no-store";
+		return this.Ok(new PublicTournamentParticipantsViewModel
+		{
+			TeamCount = participants.Count,
+			PlayerCount = participants.Sum(p => p.PlayerCount),
+			Teams = teams
+		});
 	}
 
 	[HttpGet("/tournaments/{tournamentId}")]

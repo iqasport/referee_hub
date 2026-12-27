@@ -654,6 +654,12 @@ public class TournamentRosterApiIntegrationTests : IClassFixture<TestWebApplicat
 			updateRosterModel);
 		updateResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
+		using var anonymousClient = this._factory.CreateClient();
+		var publicSummary = await anonymousClient.GetFromJsonAsync<JsonElement>(
+			$"/api/v2/public/tournaments/{tournamentId}/participants");
+		publicSummary.GetProperty("teamCount").GetInt32().Should().Be(1);
+		publicSummary.GetProperty("playerCount").GetInt32().Should().Be(1);
+
 		// Step 4: Switch to tournament manager and get roster
 		await AuthenticationHelper.AuthenticateAsAsync(this._client, "referee@example.com", "password");
 

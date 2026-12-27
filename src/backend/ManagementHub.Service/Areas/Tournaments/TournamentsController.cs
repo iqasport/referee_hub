@@ -451,11 +451,18 @@ public class TournamentsController : ControllerBase
 		var invites = await this.tournamentContextProvider.GetTournamentInvitesAsync(
 			tournamentId, filterByParticipant, this.HttpContext.RequestAborted);
 
+		var logoUris = new Dictionary<TeamIdentifier, Uri?>();
+		foreach (var teamId in invites.Select(i => i.ParticipantId.TeamId).Where(id => id.HasValue).Select(id => id!.Value).Distinct())
+		{
+			logoUris[teamId] = await this.teamContextProvider.GetTeamLogoUriAsync(teamId, this.HttpContext.RequestAborted);
+		}
+
 		return invites.Select(i => new TournamentInviteViewModel
 		{
 			ParticipantType = i.ParticipantType,
 			ParticipantId = i.ParticipantId,
 			ParticipantName = i.ParticipantName,
+			LogoUri = i.ParticipantId.TeamId is { } teamId ? logoUris.GetValueOrDefault(teamId) : null,
 			Observations = i.Observations,
 			Status = i.GetStatus(),
 			InitiatorUserId = i.InitiatorUserId,
@@ -1089,6 +1096,7 @@ public class TournamentsController : ControllerBase
 			{
 				TeamId = participant.TeamId,
 				TeamName = participant.TeamName,
+				LogoUri = await this.teamContextProvider.GetTeamLogoUriAsync(participant.TeamId, this.HttpContext.RequestAborted),
 				Players = players,
 				Coaches = coaches,
 				Staff = staff

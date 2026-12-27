@@ -22,6 +22,7 @@ import InviteTeamsModal, {
 } from "./InviteTeamsModal";
 import AddTournamentManagerModal from "./AddTournamentManagerModal";
 import ActionButtonPair from "../../../components/ActionButtonPair";
+import ParticipantStats from "./ParticipantStats";
 import CustomAlert, { AlertType } from "../../../components/CustomAlert";
 import { useAlert } from "../../../hooks/useAlert";
 import {
@@ -90,9 +91,6 @@ const getApprovedTeamsForManagedTeams = (
   }, []);
 };
 
-const getTotalPlayerCount = (participants?: { players?: unknown[] | null }[]) =>
-  participants?.reduce((total, team) => total + (team.players?.length || 0), 0) || 0;
-
 const isRegistrationClosed = (
   registrationIsOpen?: boolean,
   registrationEndsDate?: string,
@@ -127,9 +125,7 @@ const formatTournamentDateRange = (startDate: Date, endDate: Date) => {
 };
 
 type ManagerSidebarProps = {
-  tournament: any;
   invites?: TournamentInviteViewModel[];
-  totalPlayerCount: number;
   onEdit: () => void;
   onOpenRegistrations: () => void;
   onOpenInviteTeams: () => void;
@@ -139,9 +135,7 @@ type ManagerSidebarProps = {
 };
 
 const ManagerSidebar = ({
-  tournament,
   invites,
-  totalPlayerCount,
   onEdit,
   onOpenRegistrations,
   onOpenInviteTeams,
@@ -221,31 +215,6 @@ const ManagerSidebar = ({
       </button>
     </div>
 
-    <div className="card">
-      <h3 className="card-title">Tournament Stats</h3>
-
-      <div className="stats-list">
-        <div className="stats-item">
-          <span className="stats-label">Teams Registered</span>
-          <span className="stats-value">
-            {invites?.filter((invite) => invite.status === "approved")
-              .length || 0}
-          </span>
-        </div>
-
-        <div className="stats-item">
-          <span className="stats-label">Players Registered</span>
-          <span className="stats-value">{totalPlayerCount}</span>
-        </div>
-
-        <div className="stats-item">
-          <span className="stats-label">Private Tournament</span>
-          <span className="stats-value">
-            {tournament.isPrivate ? "Yes" : "No"}
-          </span>
-        </div>
-      </div>
-    </div>
   </>
 );
 
@@ -437,7 +406,6 @@ type TournamentDetailsContentProps = {
   hasManagedTeams: boolean;
   formattedDateRange: string;
   invites?: TournamentInviteViewModel[];
-  totalPlayerCount: number;
   isRegistrationClosed: boolean;
   pendingInvitesForUser: TournamentInviteViewModel[];
   approvedTeamsForUser: TeamSummary[];
@@ -469,7 +437,6 @@ const TournamentDetailsContent = ({
   hasManagedTeams,
   formattedDateRange,
   invites,
-  totalPlayerCount,
   isRegistrationClosed,
   pendingInvitesForUser,
   approvedTeamsForUser,
@@ -529,9 +496,7 @@ const TournamentDetailsContent = ({
             {isManager ? (
               <>
                 <ManagerSidebar
-                  tournament={tournament}
                   invites={invites}
-                  totalPlayerCount={totalPlayerCount}
                   onEdit={onEdit}
                   onOpenRegistrations={onOpenRegistrations}
                   onOpenVolunteerReview={onOpenVolunteerReview}
@@ -569,6 +534,7 @@ const TournamentDetailsContent = ({
                 onOpenContactOrganizer={onOpenContactOrganizer}
               />
             )}
+            <ParticipantStats tournamentId={tournamentId} isPrivate={Boolean(tournament.isPrivate)} />
           </div>
         </div>
 
@@ -649,11 +615,6 @@ const TournamentDetails = () => {
   const approvedTeamsForUser = useMemo(
     () => getApprovedTeamsForManagedTeams(invites, managedTeamsData, managedTeamIds),
     [invites, managedTeamsData, managedTeamIds]
-  );
-
-  const totalPlayerCount = useMemo(
-    () => getTotalPlayerCount(participants),
-    [participants]
   );
 
   const registrationClosed = useMemo(() => {
@@ -836,7 +797,6 @@ const TournamentDetails = () => {
         hasManagedTeams={managedTeamIds.size > 0}
         formattedDateRange={formattedDateRange}
         invites={invites}
-        totalPlayerCount={totalPlayerCount}
         isRegistrationClosed={registrationClosed}
         pendingInvitesForUser={pendingInvitesForUser}
         approvedTeamsForUser={approvedTeamsForUser}
