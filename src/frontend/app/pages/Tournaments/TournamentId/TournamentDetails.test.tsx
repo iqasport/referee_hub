@@ -99,6 +99,7 @@ describe("TournamentDetails", () => {
 
     expect(screen.getByText("Manager Tools")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Register for Tournament" })).toBeInTheDocument();
+    expect(screen.queryByText("Need Help?")).not.toBeInTheDocument();
   });
 
   it("hides team registration for a tournament manager without managed teams", () => {
@@ -123,5 +124,23 @@ describe("TournamentDetails", () => {
     expect(screen.getByText("Players Registered")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Team One logo" })).toBeInTheDocument();
     expect(screen.queryByText("Private Tournament")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 3 }).map(heading => heading.textContent).slice(-2))
+      .toEqual(["Tournament Stats", "Need Help?"]);
+  });
+
+  it("keeps help below participant statistics for signed-in non-managers", () => {
+    const currentUser = { userId: "U_2", roles: [] };
+    mockUseGetCurrentUserQuery.mockReturnValue({
+      data: currentUser,
+      currentData: currentUser,
+      isLoading: false,
+      isError: false,
+    });
+    mockUseGetManagedTeamsQuery.mockReturnValue({ data: [] });
+
+    renderDetails();
+
+    expect(screen.getAllByRole("heading", { level: 3 }).map(heading => heading.textContent).slice(-2))
+      .toEqual(["Tournament Stats", "Need Help?"]);
   });
 });

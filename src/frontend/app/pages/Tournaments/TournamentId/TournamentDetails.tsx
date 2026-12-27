@@ -347,13 +347,11 @@ const TeamRegistrationCards = ({
 
 type UserSidebarProps = TeamRegistrationCardsProps & {
   isVolunteerRegistrationOpen: boolean;
-  onOpenContactOrganizer: () => void;
   onOpenVolunteerForm: () => void;
 };
 
 const UserSidebar = ({
   isVolunteerRegistrationOpen,
-  onOpenContactOrganizer,
   onOpenVolunteerForm,
   ...registrationProps
 }: UserSidebarProps) => (
@@ -376,21 +374,6 @@ const UserSidebar = ({
         </button>
       </div>
     )}
-
-    <div className="card">
-      <h3 className="card-title">Need Help?</h3>
-
-      <p className="card-description">
-        Have questions about this tournament? Contact the organizers.
-      </p>
-
-      <button
-        onClick={onOpenContactOrganizer}
-        className="btn btn-outline btn-full-width"
-      >
-        Contact Organizer
-      </button>
-    </div>
   </>
 );
 
@@ -531,10 +514,23 @@ const TournamentDetailsContent = ({
                 onScrollToRosters={onScrollToRosters}
                 onOpenRegister={onOpenRegister}
                 onOpenVolunteerForm={onOpenVolunteerForm}
-                onOpenContactOrganizer={onOpenContactOrganizer}
               />
             )}
             <ParticipantStats tournamentId={tournamentId} isPrivate={Boolean(tournament.isPrivate)} />
+            {!isManager && (
+              <div className="card mt-4">
+                <h3 className="card-title">Need Help?</h3>
+                <p className="card-description">
+                  Have questions about this tournament? Contact the organizers.
+                </p>
+                <button
+                  onClick={onOpenContactOrganizer}
+                  className="btn btn-outline btn-full-width"
+                >
+                  Contact Organizer
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
