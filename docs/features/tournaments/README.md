@@ -46,6 +46,11 @@ This directory contains detailed implementation guidelines for the tournament ma
 
 ## How to Use These Guidelines
 
+Tournament managers can download a CSV of approved referee registrations from
+Volunteer Registrations. It includes the submitted volunteer details and approval
+metadata; team identifiers are shown when their names are unavailable. The export
+contains the data available in registrations, not additional referee profile data.
+
 Each phase document includes:
 
 - **Overview**: What the phase accomplishes

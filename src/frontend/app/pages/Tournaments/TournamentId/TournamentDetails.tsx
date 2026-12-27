@@ -886,6 +886,7 @@ const TournamentDetails = () => {
 
       <VolunteerRegistrationsModal
         ref={volunteerReviewModalRef}
+        teams={participants || []}
       />
 
       <VolunteerRegistrationModal
