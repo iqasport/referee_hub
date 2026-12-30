@@ -24,4 +24,22 @@ describe("TournamentCard", () => {
 
     expect(screen.queryByText("Searching for volunteers")).not.toBeInTheDocument();
   });
+
+  it.each([
+    ["National", "National Teams", "tt-national"],
+    ["Club", "Club Teams", "tt-club"],
+    ["Fantasy", "Fantasy Teams", "tt-fantasy"],
+    ["Youth", "Youth Teams", "tt-youth"],
+  ] as const)("renders a %s type badge with its color class", (type, label, className) => {
+    render(<TournamentCard {...baseProps} type={type} />);
+
+    const badge = screen.getByText(label);
+    expect(badge).toHaveClass("card-type", className);
+  });
+
+  it("falls back to a neutral badge when the type is unknown", () => {
+    render(<TournamentCard {...baseProps} type={undefined} />);
+
+    expect(screen.getByText("Unknown")).toHaveClass("card-type", "tt-unknown");
+  });
 });

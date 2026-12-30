@@ -3,6 +3,12 @@ import { faChevronLeft, faChevronRight } from "@fortawesome/free-solid-svg-icons
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { TournamentData } from "./TournamentsSection";
 import { useNavigate } from "../../../utils/navigationUtils";
+import {
+  TOURNAMENT_TYPES,
+  getTournamentTypeClass,
+  getTournamentTypeName,
+} from "../../../utils/tournamentUtils";
+import { TournamentType } from "../../../store/serviceApi";
 
 interface TournamentCalendarProps {
   tournaments: TournamentData[];
@@ -87,7 +93,7 @@ interface CalendarDayCellProps {
   isToday: boolean;
   hasTournaments: boolean;
   isSelected: boolean;
-  dayTournaments: { id: string; title: string }[];
+  dayTournaments: { id: string; title: string; type: TournamentType | undefined }[];
   ariaLabel: string | undefined;
   onSelect: () => void;
 }
@@ -120,7 +126,13 @@ const CalendarDayCell: React.FC<CalendarDayCellProps> = ({
         {hasTournaments && (
           <div className="tc-chip-list">
             {dayTournaments.slice(0, 2).map((t) => (
-              <span key={t.id} className="tc-event-chip" title={t.title}>{t.title}</span>
+              <span
+                key={t.id}
+                className={`tc-event-chip ${getTournamentTypeClass(t.type)}`}
+                title={`${t.title} · ${getTournamentTypeName(t.type)}`}
+              >
+                {t.title}
+              </span>
             ))}
             {dayTournaments.length > 2 && (
               <span className="tc-event-more">+{dayTournaments.length - 2} more</span>
@@ -260,6 +272,16 @@ const TournamentCalendar: React.FC<TournamentCalendarProps> = ({ tournaments }) 
         </button>
       </div>
 
+      {/* Tournament type color legend */}
+      <ul className="tc-legend" aria-label="Tournament type legend">
+        {TOURNAMENT_TYPES.map((type) => (
+          <li key={type} className={`tc-legend-item ${getTournamentTypeClass(type)}`}>
+            <span className="tc-legend-swatch" aria-hidden="true" />
+            {getTournamentTypeName(type)}
+          </li>
+        ))}
+      </ul>
+
       {/* Day-of-week row + cells */}
       <div className="tc-grid">
         {DAY_NAMES.map((name) => (
@@ -325,13 +347,16 @@ const TournamentCalendar: React.FC<TournamentCalendarProps> = ({ tournaments }) 
             {selectedTournaments.map((t) => (
               <li
                 key={t.id}
-                className="tc-event-item"
+                className={`tc-event-item ${getTournamentTypeClass(t.type)}`}
                 onClick={() => navigate(`/tournaments/${t.id}`)}
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navigate(`/tournaments/${t.id}`); } }}
               >
-                <div className="tc-event-name">{t.title}</div>
+                <div className="tc-event-name">
+                  {t.title}
+                  <span className="tc-event-type">{getTournamentTypeName(t.type)}</span>
+                </div>
                 <div className="tc-event-meta">
                   {t.startDate === t.endDate ? t.startDate : `${t.startDate} – ${t.endDate}`}
                   {t.location && ` · ${t.location}`}

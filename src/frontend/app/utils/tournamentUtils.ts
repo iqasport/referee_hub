@@ -43,6 +43,43 @@ export function isTeamEligible(
   return eligible.includes(teamAffiliation);
 }
 
+/** All tournament types in display order (used for legends / pickers). */
+export const TOURNAMENT_TYPES: readonly TournamentType[] = ["National", "Club", "Fantasy", "Youth"];
+
+const TOURNAMENT_TYPE_LABELS: Record<TournamentType, string> = {
+  National: "National Teams",
+  Club: "Club Teams",
+  Fantasy: "Fantasy Teams",
+  Youth: "Youth Teams",
+};
+
+/**
+ * Human-readable name of a tournament type, e.g. "Club Teams".
+ */
+export function getTournamentTypeName(tournamentType: TournamentType | undefined | null): string {
+  return tournamentType ? TOURNAMENT_TYPE_LABELS[tournamentType] : "Unknown";
+}
+
+/**
+ * CSS modifier class that applies the color scheme for a tournament type
+ * (see the `.tt-*` rules in Tournament.css). Unknown types fall back to a
+ * neutral gray scheme.
+ */
+export function getTournamentTypeClass(tournamentType: TournamentType | undefined | null): string {
+  switch (tournamentType) {
+    case "National":
+      return "tt-national";
+    case "Club":
+      return "tt-club";
+    case "Fantasy":
+      return "tt-fantasy";
+    case "Youth":
+      return "tt-youth";
+    default:
+      return "tt-unknown";
+  }
+}
+
 /**
  * Human-readable label for what team types are eligible.
  */
