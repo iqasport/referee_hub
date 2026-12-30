@@ -1,6 +1,7 @@
 import React from "react";
 import { TournamentType } from "../../../store/serviceApi";
 import { LocationIcon } from "../../../components/icons";
+import { getTournamentTypeClass, getTournamentTypeName } from "../../../utils/tournamentUtils";
 
 interface TournamentCardProps {
   title: string;
@@ -15,16 +16,6 @@ interface TournamentCardProps {
   showVolunteerRegistrationBadge?: boolean;
   onClick?: () => void;
 }
-
-const getTournamentTypeName = (type?: TournamentType): string => {
-  const labels: Record<TournamentType, string> = {
-    Club: "Club Teams",
-    National: "National Teams",
-    Youth: "Youth Teams",
-    Fantasy: "Fantasy Teams",
-  };
-  return type ? labels[type] : "Unknown";
-};
 
 const TournamentCard: React.FC<TournamentCardProps> = ({
   title,
@@ -41,6 +32,7 @@ const TournamentCard: React.FC<TournamentCardProps> = ({
 }) => {
   const locationText = [location, country].filter(Boolean).join(", ");
   const typeName = getTournamentTypeName(type);
+  const typeClass = getTournamentTypeClass(type);
   const dateText = startDate === endDate ? startDate : `${startDate} - ${endDate}`;
 
   return (
@@ -53,7 +45,7 @@ const TournamentCard: React.FC<TournamentCardProps> = ({
       </figure>
       <div className="card-content">
         <div className="card-header">
-          <span className="card-type">{typeName}</span>
+          <span className={`card-type ${typeClass}`}>{typeName}</span>
           <span className="card-date">{dateText}</span>
         </div>
         {showVolunteerRegistrationBadge && (

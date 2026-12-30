@@ -1,4 +1,51 @@
 /* ========================
+   Tournament type colors
+   ========================
+   Applied via the `.tt-*` modifier classes returned by
+   getTournamentTypeClass() in app/utils/tournamentUtils.ts.
+   Components consume the variables, so adding a new type only
+   requires a new block here plus a case in the util. */
+.tt-national {
+  --tt-solid: #16a34a;
+  --tt-solid-text: #ffffff;
+  --tt-bg: #e9f7ed;
+  --tt-border: #b7e0c0;
+  --tt-text: #1f6a38;
+}
+
+.tt-club {
+  --tt-solid: #dc2626;
+  --tt-solid-text: #ffffff;
+  --tt-bg: #fdecec;
+  --tt-border: #f5b5b5;
+  --tt-text: #991b1b;
+}
+
+.tt-fantasy {
+  --tt-solid: #2563eb;
+  --tt-solid-text: #ffffff;
+  --tt-bg: #e8f0fe;
+  --tt-border: #b4cdf7;
+  --tt-text: #1e40af;
+}
+
+.tt-youth {
+  --tt-solid: #eab308;
+  --tt-solid-text: #422006;
+  --tt-bg: #fdf6d8;
+  --tt-border: #f1dc8a;
+  --tt-text: #854d0e;
+}
+
+.tt-unknown {
+  --tt-solid: #6b7280;
+  --tt-solid-text: #ffffff;
+  --tt-bg: #f3f4f6;
+  --tt-border: #d1d5db;
+  --tt-text: #374151;
+}
+
+/* ========================
    Tournament Card
    ======================== */
 .tournament-card {
@@ -52,12 +99,30 @@
 }
 
 .tournament-card .card-type {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: #3a4356;
-  background-color: #dbe2ed;
-  padding: 0.25rem 0.5rem;
-  border-radius: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+  padding: 0.22rem 0.6rem;
+  border-radius: 9999px;
+  border: 1px solid var(--tt-border);
+  background-color: var(--tt-bg);
+  color: var(--tt-text);
+  font-size: 0.73rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tournament-card .card-type::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 9999px;
+  background-color: var(--tt-solid);
+  flex-shrink: 0;
 }
 
 .tournament-card .card-date {
@@ -839,15 +904,42 @@
   overflow: hidden;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #16a34a;
-  color: #fff;
+  background: var(--tt-solid, #16a34a);
+  color: var(--tt-solid-text, #fff);
   font-size: 0.7rem;
+  font-weight: 600;
   line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .tc-event-more { padding-left: 2px; color: #6b7280; font-size: 0.65rem; }
+
+.tc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.tc-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #4b5563;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.tc-legend-swatch {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 3px;
+  background: var(--tt-solid);
+  flex-shrink: 0;
+}
 
 .tc-empty-month,
 .tc-event-panel {
@@ -864,10 +956,21 @@
 .tc-event-panel-header { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; border-bottom: 1px solid #e5e7eb; background: #f9fafb; color: #374151; font-size: 0.875rem; font-weight: 600; }
 .tc-event-panel-close { border: 0; background: none; color: #6b7280; font-size: 1.25rem; cursor: pointer; }
 .tc-event-list { margin: 0; padding: 0; list-style: none; }
-.tc-event-item { padding: 0.75rem 1rem; border-bottom: 1px solid #f3f4f6; cursor: pointer; }
+.tc-event-item { padding: 0.75rem 1rem; border-bottom: 1px solid #f3f4f6; border-left: 4px solid var(--tt-solid, #16a34a); cursor: pointer; }
 .tc-event-item:last-child { border-bottom: 0; }
-.tc-event-item:hover { background: #f0fdf4; }
-.tc-event-name { color: #111827; font-size: 0.875rem; font-weight: 600; }
+.tc-event-item:hover { background: var(--tt-bg, #f0fdf4); }
+.tc-event-name { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; color: #111827; font-size: 0.875rem; font-weight: 600; }
+.tc-event-type {
+  padding: 0.1rem 0.5rem;
+  border-radius: 9999px;
+  border: 1px solid var(--tt-border);
+  background: var(--tt-bg);
+  color: var(--tt-text);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
 .tc-event-meta { margin-top: 2px; color: #6b7280; font-size: 0.75rem; }
 
 @media (max-width: 640px) {
